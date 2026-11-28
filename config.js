@@ -16,13 +16,13 @@ export default {
     "iter": 600000
   },
   "check": {
-    "iv": "hXyh6vtcnnqS29B9",
-    "ct": "lcuC0taC2NkKQRDOg70VBG1AL64rMDWDiV6/CAaBYOM9DA80SBY="
+    "iv": "y5DV8Czod7c7eKcu",
+    "ct": "oukmSwlB/Jck1FYr/VWvBHMpkGex32yZCcxQdp8TWA3OPfc6fHM="
   },
   "token": {
-    "iv": "QIr2qRs/6spU4zzP",
-    "ct": "q9QMNd9AQfBprKSTNKigExr7lH0nfCsRQydyN+P91vl/SUWSONziOgDE0v33uJDqeuSYqxeNNSI5ej92WdLsM7pAFw8I/UrLu5HhtYQ8s9KuZXFyGoWRn7d/6D2Px7N1A4N9pMR0L1X//HvTKQ=="
+    "iv": "fTjXk0BB+4p+ZUKU",
+    "ct": "JMPHD7sRYcCTv2soacSISYiQIfoL7F4WZVzNUzBboscyDBR7yVPxk2WiG9VPrNngAFQGsUslRc35kkmfD3A6VmVLsnz3S7dVUzykQtq3vOSd2SkPKdbSbzu7EpqL9gPbrSfdJXjKQQlMRrE5oQ=="
   },
-  "build": "2026-11-28T19-20-31",
+  "build": "2026-11-28T19-22-09",
   "sw": true
 };
