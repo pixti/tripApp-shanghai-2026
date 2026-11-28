@@ -44,7 +44,13 @@ export class Repo {
     if (res.status === 304) return { notModified: true };
     if (!res.ok) throw new HttpError(res.status, await safeMsg(res));
     const j = await res.json();
-    const text = td.decode(b64ToBytes(j.content || ''));
+    let text = td.decode(b64ToBytes(j.content || ''));
+    // 1MB 넘는 파일은 내용이 비어서 옴 → 원본(raw)으로 다시 받기
+    if (!text && j.size > 0) {
+      const raw = await fetch(this.url(true), { headers: this.headers({ Accept: 'application/vnd.github.raw' }), cache: 'no-store' });
+      if (!raw.ok) throw new HttpError(raw.status, await safeMsg(raw));
+      text = await raw.text();
+    }
     return { text, sha: j.sha, etag: res.headers.get('ETag') };
   }
 

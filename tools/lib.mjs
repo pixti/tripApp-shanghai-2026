@@ -77,7 +77,14 @@ export async function ghGet(s) {
   const res = await fetch(contentsUrl(s), { headers: ghHeaders(s.token) });
   if (!res.ok) throw new Error(`GitHub 읽기 실패 HTTP ${res.status}: ${await res.text()}`);
   const j = await res.json();
-  return { text: Buffer.from(j.content, 'base64').toString('utf8'), sha: j.sha };
+  let text = Buffer.from(j.content || '', 'base64').toString('utf8');
+  if (!text && j.size > 0) {
+    // 1MB 넘는 파일은 내용이 비어서 옴 → 원본(raw)으로 다시 받기
+    const raw = await fetch(contentsUrl(s), { headers: { ...ghHeaders(s.token), Accept: 'application/vnd.github.raw' } });
+    if (!raw.ok) throw new Error(`GitHub 읽기 실패 HTTP ${raw.status}`);
+    text = await raw.text();
+  }
+  return { text, sha: j.sha };
 }
 
 export async function ghPut(s, text, sha, message) {
