@@ -34,8 +34,8 @@ try {
   await sleep(1500); await shot('40-live.png');
   console.log('  ✔ 고덕 지도 타일 로드');
   // 저장 시험: 체크리스트 항목 하나 켰다가 다시 끔
-  await ev(`[...document.querySelectorAll('.tab')].find(t => t.textContent.includes('예약')).click()`);
-  await wait(`!!document.querySelector('.check-who')`, '예약 탭');
+  await ev(`[...document.querySelectorAll('.tab')].find(t => t.textContent.includes('할 일')).click()`);
+  await wait(`!!document.querySelector('.check-who')`, '할 일 탭');
   await ev(`[...document.querySelectorAll('.check-who .seg-btn')][0].click()`);
   await sleep(500);
   const title = '여권 원본 항상 몸에 지니기';
