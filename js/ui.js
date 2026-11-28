@@ -393,7 +393,7 @@ export class App {
 
   richCtx() {
     return {
-      onZh: t => this.showZh({ zh: t }),
+      onZh: t => this.showZh({ zh: t }, { taxi: false }),
       onCopy: t => this.copyZh(t),
     };
   }
@@ -431,13 +431,14 @@ export class App {
     return { label: t.localLabel || '중국어', taxi: t.taxiPhrase ?? '师傅，请带我去这里。', taxiKo: t.taxiPhraseKo ?? '(기사님, 여기로 가 주세요)', lang: t.localLang || 'zh-CN' };
   }
 
-  showZh(stop) {
+  // taxi: 장소 카드에서 택시·직원에게 보여줄 때만 「기사님, 여기로 가 주세요」를 붙임 (글자 버튼 ⤢는 글자만 크게)
+  showZh(stop, { taxi = true } = {}) {
     const href = A.hasPos(stop) ? MAP.route(stop, { kind: A.routeKind(stop.move && stop.move.mode), ...this.linkOpts() }) : null;
     const loc = this.local;
     showChinese({
-      title: `${loc.label} 보여주기`,
-      phrase: loc.taxi,
-      phraseKo: loc.taxiKo,
+      title: taxi ? `${loc.label} 보여주기 (택시·직원)` : `${loc.label} 크게 보기`,
+      phrase: taxi ? loc.taxi : '',
+      phraseKo: taxi ? loc.taxiKo : '',
       lang: loc.lang,
       routeLabel: `🧭 ${MAP.name} 길찾기`,
       zh: stop.zh || stop.name,
@@ -539,7 +540,7 @@ export class App {
         h('a', { class: 'mini', ...this.linkAttrs(MAP.search({ zh: s.station, lat: s.lat, lng: s.lng }, lo)) }, `${MAP.name}에서 보기`)));
     }
     if (s.info && s.info.length) {
-      card.append(h('ul', { class: 'info' }, s.info.map(line => h('li', null, inline(line, { onZh: t => this.showZh({ zh: t }), onCopy: t => this.copy(t) })))));
+      card.append(h('ul', { class: 'info' }, s.info.map(line => h('li', null, inline(line, { onZh: t => this.showZh({ zh: t }, { taxi: false }), onCopy: t => this.copy(t) })))));
     }
     if (s.tmi) {
       card.append(h('details', { class: 'tmi' }, h('summary', null, '📖 둘러보기 · 역사 · TMI'), h('div', { class: 'tmi-body' }, this.rich(s.tmi))));
