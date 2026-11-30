@@ -12,6 +12,7 @@ import { distM } from './gcj.js';
 import { GUIDE_ASOF, TRAIN_STEPS, STATIONS, SECTIONS, findStation, photoUrl, STATION_PHOTOS } from './guide.js';
 import { SITES, findSite, siteMapSvg } from './sites.js';
 import { PHOTOS, findPhoto, photoPath } from './photos.js';
+import { icon, MOVE_ICON } from './icons.js';
 
 const SYNC_TEXT = {
   idle: ['●', '대기', 's-idle'],
@@ -29,6 +30,9 @@ const OTHER_TABS = ['book', 'check', 'guide', 'info'];
 // 예약·발권 항목 판별 (체크리스트 중 kind: 'book')
 const isBook = c => c.kind === 'book';
 const bookTodo = c => isBook(c) && !c.done && !c.onsite && c.need !== '현장' && c.need !== '선택';
+
+// 역 안내 아이콘 (공항은 비행기)
+const stIcon = st => (/✈/.test((st && st.icon) || '') ? 'plane' : 'train');
 
 function shortName(s) {
   return String((s && s.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
@@ -64,7 +68,8 @@ export class App {
     clear(root);
     this.el = {
       header: h('header', { class: 'top' }),
-      tabs: h('nav', { class: 'tabs', 'aria-label': '날짜' }),
+      tabs: h('nav', { class: 'day-tabs', 'aria-label': '날짜' }),
+      nav: h('nav', { class: 'bottom-nav', 'aria-label': '메뉴' }),
       dayView: h('section', { class: 'view day-view' }),
       dayHead: h('div', { class: 'card day-head' }),
       tracks: h('div', { class: 'tracks' }),
@@ -77,13 +82,14 @@ export class App {
       loading: h('div', { class: 'loading' }, h('div', { class: 'spinner' }), h('p', null, '일정 불러오는 중…')),
     };
     const mapEl = h('div', { class: 'map', id: 'map' });
-    this.el.mapBox.append(mapEl, h('button', { class: 'fs-close', type: 'button', onclick: () => this.toggleFullscreen(false) }, '✕ 닫기'));
-    this.el.mapCard.append(this.el.mapBox, this.el.mapTools,
-      h('p', { class: 'map-note' }, '핀 번호는 일정 순서이다. 점선은 순서만 이은 선이고 실제 경로가 아니다. 지도 이동은 두 손가락, 또는 [⤢ 크게].'));
+    // 지도 위 버튼(언어·내 위치·모든 핀·크게)은 지도에 겹쳐 띄우고, 아래 줄에는 안내 + 지도 앱으로 보기
+    this.el.mapFoot = h('div', { class: 'map-foot' });
+    this.el.mapBox.append(mapEl, this.el.mapTools, h('button', { class: 'fs-close', type: 'button', onclick: () => this.toggleFullscreen(false) }, icon('x'), '닫기'));
+    this.el.mapCard.append(this.el.mapBox, this.el.mapFoot);
     this.el.dayView.append(this.el.dayHead, this.el.tracks, this.el.mapCard, this.el.list);
     root.append(h('div', { class: 'sticky' }, this.el.header, this.el.tabs),
       this.el.scroller = h('div', { class: 'scroller' }, h('main', { class: 'main' }, this.el.loading, this.el.dayView, this.el.otherView)),
-      this.el.nextBar);
+      this.el.nextBar, this.el.nav);
     this.mapEl = mapEl;
 
     this.store.addEventListener('change', () => this.render());
@@ -126,6 +132,7 @@ export class App {
       this.el.otherView.hidden = true;
       this.el.nextBar.hidden = true;
       this.el.tabs.hidden = true;
+      this.el.nav.hidden = true;
       if (this.store.status === 'error' || this.store.status === 'offline' || this.store.status === 'auth') {
         clear(this.el.loading).append(
           h('p', null, this.store.status === 'offline' ? '인터넷 연결이 필요합니다 (처음 한 번)' : '일정을 불러오지 못했습니다'),
@@ -135,7 +142,7 @@ export class App {
       return;
     }
     this.el.loading.hidden = true;
-    this.el.tabs.hidden = false;
+    this.el.nav.hidden = false;
     const want = (this.data.trip && this.data.trip.map) || 'amap';
     if (MAP.id !== want) {
       setProvider(want);
@@ -160,6 +167,8 @@ export class App {
       else if (this.tab === 'book') this.renderBook();
       else this.renderCheck();
     }
+    // 알림(토스트)이 아래 카드·메뉴에 가리지 않게
+    document.body.classList.toggle('has-next', !this.el.nextBar.hidden);
   }
 
   defaultTab() {
@@ -199,39 +208,45 @@ export class App {
     const pendingN = this.store.pending.length;
     hd.append(
       h('div', { class: 'top-row' },
-        h('h1', { class: 'title' }, trip.title || '여행', trip.subtitle ? h('span', { class: 'sub' }, ' ', trip.subtitle) : null),
-        dday ? h('span', { class: 'dday' }, dday) : null,
+        h('div', { class: 'title-box' },
+          h('h1', { class: 'title' }, trip.title || '여행'),
+          h('div', { class: 'title-meta' },
+            trip.subtitle ? h('span', { class: 'sub' }, trip.subtitle) : null,
+            dday ? h('span', { class: `dday ${dday.startsWith('D-') ? '' : 'on'}` }, dday) : null)),
         h('button', {
           class: `sync ${st[2]}`,
           type: 'button',
           title: this.store.lastSync ? `마지막 동기화 ${timeAgo(this.store.lastSync)}` : '',
           onclick: () => this.onSyncClick(),
-        }, h('i', null, st[0]), ' ', st[1], pendingN ? ` ${pendingN}` : ''),
+        }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'sync-label' }, st[1], pendingN ? ` ${pendingN}` : '')),
         this.store.canEdit ? h('button', {
           class: `icon-btn edit-toggle ${this.editing ? 'on' : ''}`,
           type: 'button',
           'aria-pressed': this.editing ? 'true' : 'false',
           title: '편집 모드',
+          'aria-label': '편집 모드',
           onclick: () => {
             this.store.setPref('edit', !this.store.prefs.edit);
             toast(this.store.prefs.edit ? '편집 모드 켬 — 카드마다 수정 버튼이 생깁니다' : '편집 모드 끔');
           },
-        }, '✏️') : null,
-        h('button', { class: 'icon-btn', type: 'button', title: '설정', onclick: () => this.openSettings() }, '⚙️')),
+        }, icon('pencil')) : null,
+        h('button', { class: 'icon-btn', type: 'button', title: '설정', 'aria-label': '설정', onclick: () => this.openSettings() }, icon('settings'))),
     );
-    if (this.editing) hd.append(h('div', { class: 'edit-banner' }, '✏️ 편집 모드 — 고친 내용은 바로 같이 쓰는 사람에게도 반영됩니다'));
+    if (this.editing) hd.append(h('div', { class: 'banner edit-banner' }, icon('pencil'), h('span', null, '편집 모드 · 고친 내용은 바로 같이 반영됩니다')));
     const s = this.store;
     const alert = this.bookingAlert();
     if (alert) hd.append(alert);
     const when = s.lastSync ? `마지막 업데이트 ${timeAgo(s.lastSync)}` : '앱에 들어있던 일정';
     if (this.data && (s.status === 'offline' || s.status === 'error')) {
-      hd.append(h('div', { class: 'off-banner' },
-        h('span', null, `📴 ${s.status === 'offline' ? '오프라인' : '연결 안 됨'} · 저장된 일정 보는 중 (${when})`),
+      hd.append(h('div', { class: 'banner off-banner' },
+        icon('wifiOff'),
+        h('span', null, `${s.status === 'offline' ? '오프라인' : '연결 안 됨'} · 저장된 일정 보는 중 (${when})`),
         h('button', { class: 'link-btn', type: 'button', onclick: () => this.onSyncClick() }, '다시 시도')));
     } else if (this.data && s.manual) {
-      hd.append(h('div', { class: 'off-banner manual' },
-        h('span', null, `🔒 수동 업데이트 · ${when}`),
-        h('button', { class: 'btn sm', type: 'button', onclick: () => this.onSyncClick() }, '↻ 업데이트 받기')));
+      hd.append(h('div', { class: 'banner off-banner manual' },
+        icon('lock'),
+        h('span', null, `수동 업데이트 · ${when}`),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => this.onSyncClick() }, icon('refresh'), '업데이트 받기')));
     }
   }
 
@@ -247,10 +262,11 @@ export class App {
     const todayOpen = items.filter(c => c.opens === today);
     const first = (todayOpen[0] || items[0]).title;
     const more = items.length > 1 ? ` 외 ${items.length - 1}건` : '';
-    const text = todayOpen.length ? `🔔 오늘 예약 오픈: ${first}${more}` : `🎟️ 지금 예약 가능: ${first}${more}`;
-    return h('div', { class: `alert-banner ${todayOpen.length ? 'hot' : ''}` },
-      h('button', { class: 'alert-text', type: 'button', onclick: () => this.setTab(isBook(todayOpen[0] || items[0]) ? 'book' : 'check') }, text),
-      h('button', { class: 'alert-x', type: 'button', 'aria-label': '오늘 그만 보기', onclick: () => { sessionStorage.setItem('tp.alertOff', today); this.renderHeader(); } }, '✕'));
+    const text = todayOpen.length ? `오늘 예약 오픈: ${first}${more}` : `지금 예약 가능: ${first}${more}`;
+    return h('div', { class: `banner alert-banner ${todayOpen.length ? 'hot' : ''}` },
+      h('button', { class: 'alert-text', type: 'button', onclick: () => this.setTab(isBook(todayOpen[0] || items[0]) ? 'book' : 'check') },
+        icon(todayOpen.length ? 'bell' : 'ticket'), h('span', null, text), icon('right', 'alert-go')),
+      h('button', { class: 'alert-x', type: 'button', 'aria-label': '오늘 그만 보기', onclick: () => { sessionStorage.setItem('tp.alertOff', today); this.renderHeader(); } }, icon('x')));
   }
 
   onSyncClick() {
@@ -273,9 +289,11 @@ export class App {
 
   // ── 탭 ────────────────────────────────────────────────
   renderTabs() {
-    // 1줄: 큰 메뉴 5개 (일정·예약·할 일·가이드·정보) / 2줄: 일정일 때만 날짜
-    const nav = this.el.tabs;
+    // 아래: 큰 메뉴 5개 (일정·예약·할 일·가이드·정보) / 위: 일정일 때만 날짜 줄
+    const nav = this.el.nav;
+    const row2 = this.el.tabs;
     clear(nav);
+    clear(row2);
     const today = chinaToday();
     const days = this.data.days || [];
     const onDay = days.some(d => d.id === this.tab);
@@ -283,21 +301,26 @@ export class App {
     const me = this.store.me;
     const todo = (this.data.checklist || []).filter(c => !isBook(c) && !c.done && !c.onsite && (!me || !c.who || c.who === '둘 다' || c.who === me)).length;
     const bookN = (this.data.checklist || []).filter(bookTodo).length;
-    const main = (id, icon, label, n, go) => h('button', { class: `tab main-tab ${(id === 'days' ? onDay : this.tab === id) ? 'active' : ''}`, type: 'button', onclick: go || (() => this.setTab(id)) },
-      h('span', { class: 'mt-icon' }, icon, n ? h('em', { class: 'count' }, String(n)) : null),
-      h('span', { class: 'mt-label' }, label));
-    const row1 = h('div', { class: 'main-tabs' },
-      main('days', '📅', '일정', 0, () => this.setTab(this.lastDay && days.some(d => d.id === this.lastDay) ? this.lastDay : this.defaultTab())),
-      main('book', '🎟️', '예약·발권', bookN),
-      main('check', '✅', '할 일', todo),
-      main('guide', '🧭', '가이드', 0),
-      main('info', 'ℹ️', '정보', 0));
-    const row2 = h('div', { class: 'day-tabs', hidden: !onDay }, days.map((d, i) => h('button', {
+    const main = (id, ic, label, n, go) => {
+      const on = id === 'days' ? onDay : this.tab === id;
+      return h('button', { class: `tab main-tab ${on ? 'active' : ''}`, type: 'button', 'aria-current': on ? 'page' : null, onclick: go || (() => this.setTab(id)) },
+        h('span', { class: 'mt-icon' }, icon(ic), n ? h('em', { class: 'count' }, String(n)) : null),
+        h('span', { class: 'mt-label' }, label));
+    };
+    nav.append(
+      main('days', 'calendar', '일정', 0, () => this.setTab(this.lastDay && days.some(d => d.id === this.lastDay) ? this.lastDay : this.defaultTab())),
+      main('book', 'ticket', '예약·발권', bookN),
+      main('check', 'checklist', '할 일', todo),
+      main('guide', 'compass', '가이드', 0),
+      main('info', 'info', '정보', 0));
+    row2.hidden = !onDay;
+    row2.append(...days.map((d, i) => h('button', {
       class: `tab day-tab ${this.tab === d.id ? 'active' : ''} ${d.date === today ? 'today' : ''}`,
       type: 'button',
+      'aria-current': this.tab === d.id ? 'date' : null,
       onclick: () => this.setTab(d.id),
-    }, h('b', null, `Day ${i + 1}`, (d.tracks || []).length > 1 ? h('em', { class: 'tag' }, '개별') : null), h('small', null, `${mdLabel(d.date).split(' ')[0]} ${d.title || ''}`))));
-    nav.append(row1, row2);
+    }, h('b', null, `Day ${i + 1}`, (d.tracks || []).length > 1 ? h('em', { class: 'tag' }, '개별') : null),
+    h('small', null, h('span', { class: 'dt-date' }, mdLabel(d.date).split(' ')[0]), ' ', d.title || ''))));
     const act = row2.querySelector('.tab.active');
     if (act) requestAnimationFrame(() => act.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }));
   }
@@ -332,16 +355,16 @@ export class App {
     head.append(
       h('div', { class: 'dh-sub' }, `DAY ${idx + 1} · ${mdLabel(day.date)}`, isToday ? h('span', { class: 'today-badge' }, '오늘') : null),
       h('h2', { class: 'dh-title' }, day.title || ''),
-      h('div', { class: 'dh-route' }, route),
+      h('div', { class: 'dh-route' }, icon('pin'), h('span', null, route)),
       h('div', { class: 'progress' },
         h('div', { class: 'bar' }, h('i', { style: { width: active.length ? `${Math.round(doneN / active.length * 100)}%` : '0%' } })),
-        h('span', null, `${doneN}/${active.length} 완료`),
+        h('span', null, h('b', null, String(doneN)), `/${active.length} 완료`),
         doneN ? h('button', { class: 'link-btn', type: 'button', onclick: () => this.store.clearDone(stops.map(s => s.id)) }, '초기화') : null),
     );
     if (day.note) head.append(this.noteBox(day.note));
     if (this.editing) {
       head.append(h('div', { class: 'edit-row' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editDay(this, day, track) }, '✏️ 제목·메모 수정')));
+        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editDay(this, day, track) }, icon('pencil'), '제목·메모 수정')));
     }
 
     // 개별 일정 선택
@@ -384,7 +407,7 @@ export class App {
         class: 'btn add-btn',
         type: 'button',
         onclick: () => E.editStop(this, { day, track, stop: null, after: stops.length ? stops[stops.length - 1].id : null }),
-      }, '➕ 장소 추가'));
+      }, icon('plus'), '장소 추가'));
     }
     list.append(h('div', { class: 'list-end' }));
 
@@ -440,7 +463,7 @@ export class App {
       phrase: taxi ? loc.taxi : '',
       phraseKo: taxi ? loc.taxiKo : '',
       lang: loc.lang,
-      routeLabel: `🧭 ${MAP.name} 길찾기`,
+      routeLabel: `${MAP.name} 길찾기`,
       zh: stop.zh || stop.name,
       addr: stop.addr,
       ko: stop.zh ? stop.name : '',
@@ -460,17 +483,18 @@ export class App {
     let routeBtn = null;
     if (prev && A.hasPos(s) && mv.mode !== 'flight') {
       const url = MAP.route(s, { from: prev, kind: A.routeKind(mv.mode), ...this.linkOpts() });
-      routeBtn = h('a', { class: 'route-btn', ...this.linkAttrs(url) }, '경로');
+      routeBtn = h('a', { class: 'route-btn', ...this.linkAttrs(url) }, '경로', icon('right'));
     }
     // 기차 구간: 타는 법 안내 (출발역·도착역 가이드 연결)
     const trainBtn = mv.mode === 'train'
-      ? h('button', { class: 'route-btn train-btn', type: 'button', onclick: () => this.openTrainGuide(prev, s) }, '🚄 타는 법')
+      ? h('button', { class: 'route-btn train-btn', type: 'button', onclick: () => this.openTrainGuide(prev, s) }, icon('train'), '타는 법')
       : null;
+    const mvIcon = h('span', { class: 'mv-icon', title: m.label }, icon(MOVE_ICON[mv.mode] || 'dot'));
     // 고덕에서 받아온 경로 (이전 장소가 그대로일 때만 표시 — 순서가 바뀌면 옛 정보라 숨김)
     const r = s.route && prev && s.route.from === prev.id ? s.route : null;
     if (!r) {
       return h('div', { class: `move mode-${mv.mode || 'none'}` },
-        h('span', { class: 'mv-icon' }, m.icon),
+        mvIcon,
         h('span', { class: 'mv-text' }, mv.text || m.label),
         trainBtn, routeBtn);
     }
@@ -479,7 +503,7 @@ export class App {
     if (r.fare) sum.push(`${r.fare}위안`);
     if (r.walkM) sum.push(`도보 ${r.walkM >= 1000 ? `${(r.walkM / 1000).toFixed(1)}km` : `${r.walkM}m`}`);
     return h('div', { class: `move mode-${mv.mode || 'none'} has-route` },
-      h('span', { class: 'mv-icon' }, m.icon),
+      mvIcon,
       h('div', { class: 'mv-text' },
         h('div', { class: 'mv-sum' }, sum.join(' · ')),
         r.steps && r.steps.length ? h('div', { class: 'mv-steps' }, r.steps.map(x => h('span', { class: 'mv-step', lang: 'zh-CN' },
@@ -518,7 +542,7 @@ export class App {
         type: 'button',
         'aria-label': done ? '완료 취소' : '완료 표시',
         onclick: () => this.store.toggleDone(s.id),
-      }, done ? '✓' : '')));
+      }, icon('check'))));
 
     // 일정 데이터에 직접 넣은 사진(암호화돼 공개되지 않음)이 있으면 그것, 없으면 앱에 든 자유 라이선스 사진
     const shared = s.photoRef && this.data.trip && this.data.trip.photos && this.data.trip.photos[s.photoRef];
@@ -528,13 +552,13 @@ export class App {
     if (ph) card.append(this.photoFigure(ph, 'stop-photo'));
 
     const meta = [];
-    if (s.time) meta.push(h('span', { class: 'time' }, '⏰ ', s.time));
-    meta.push(h('span', { class: 'cat' }, `${cat.icon} ${cat.label}`));
+    if (s.time) meta.push(h('span', { class: 'time' }, icon('clock'), s.time));
+    meta.push(h('span', { class: `cat cat-${CAT[s.cat] ? s.cat : 'etc'}` }, h('i', { class: 'cat-dot' }), cat.label));
     card.append(h('div', { class: 'meta' }, meta));
     if (s.desc) card.append(h('p', { class: 'desc' }, inline(s.desc)));
     if (s.station) {
       card.append(h('div', { class: 'station' },
-        h('span', { class: 'st-label' }, '🚇 가까운 역'),
+        h('span', { class: 'st-label' }, icon('station'), '가까운 역'),
         h('span', { class: 'st-name', lang: 'zh-CN' }, s.station),
         h('button', { class: 'mini', type: 'button', onclick: () => this.copyZh(s.station) }, '복사'),
         h('a', { class: 'mini', ...this.linkAttrs(MAP.search({ zh: s.station, lat: s.lat, lng: s.lng }, lo)) }, `${MAP.name}에서 보기`)));
@@ -543,43 +567,47 @@ export class App {
       card.append(h('ul', { class: 'info' }, s.info.map(line => h('li', null, inline(line, { onZh: t => this.showZh({ zh: t }, { taxi: false }), onCopy: t => this.copy(t) })))));
     }
     if (s.tmi) {
-      card.append(h('details', { class: 'tmi' }, h('summary', null, '📖 둘러보기 · 역사 · TMI'), h('div', { class: 'tmi-body' }, this.rich(s.tmi))));
+      card.append(h('details', { class: 'tmi' }, h('summary', null, icon('book'), '둘러보기 · 역사 · TMI'), h('div', { class: 'tmi-body' }, this.rich(s.tmi))));
     }
     if (s.links && s.links.length) {
-      card.append(h('div', { class: 'links' }, s.links.map(l => h('a', { class: 'chip', href: l.url, target: '_blank', rel: 'noopener' }, '🔗 ', l.label || '링크'))));
+      card.append(h('div', { class: 'links' }, s.links.map(l => h('a', { class: 'chip', href: l.url, target: '_blank', rel: 'noopener' }, icon('link'), l.label || '링크'))));
     }
 
     const st = findStation(s);
     if (st) {
       card.append(h('button', { class: 'st-guide', type: 'button', onclick: () => this.openStation(st) },
-        h('span', null, `${st.icon} ${st.name} 안내`), h('small', null, '타는 법 · 나가는 법 · 몇 층')));
+        h('span', { class: 'sg-icon' }, icon(stIcon(st))),
+        h('span', { class: 'sg-text' }, h('b', null, `${st.name} 안내`), h('small', null, '타는 법 · 나가는 법 · 몇 층')),
+        icon('right', 'sg-go')));
     }
     const site = findSite(s);
     if (site) {
       card.append(h('button', { class: 'st-guide site-guide', type: 'button', onclick: () => this.openSite(site) },
-        h('span', null, `🗺️ ${site.name} 내부 동선 지도`), h('small', null, `추천 순서 · 꼭 볼 곳 · ${site.time}`)));
+        h('span', { class: 'sg-icon' }, icon('map')),
+        h('span', { class: 'sg-text' }, h('b', null, `${site.name} 내부 동선 지도`), h('small', null, `추천 순서 · 꼭 볼 곳 · ${site.time}`)),
+        icon('right', 'sg-go')));
     }
 
     const actions = h('div', { class: 'actions' });
     if (A.hasPos(s)) {
       const url = MAP.route(s, { kind: A.routeKind(s.move && s.move.mode), ...lo });
-      actions.append(h('a', { class: 'btn primary', ...this.linkAttrs(url) }, `🧭 ${MAP.name} 길찾기`));
+      actions.append(h('a', { class: 'btn primary', ...this.linkAttrs(url) }, icon('nav'), `${MAP.name} 길찾기`));
     } else if (s.zh) {
       const url = MAP.search(s, lo);
-      actions.append(h('a', { class: 'btn', ...this.linkAttrs(url) }, `🔍 ${MAP.name} 검색`));
+      actions.append(h('a', { class: 'btn', ...this.linkAttrs(url) }, icon('search'), `${MAP.name} 검색`));
     }
-    if (s.zh) actions.append(h('button', { class: 'btn', type: 'button', onclick: () => this.copyZh(s.zh) }, `📋 ${this.local.label} 복사`));
-    actions.append(h('button', { class: 'btn icon', type: 'button', 'aria-label': '더보기', onclick: () => this.openStopMenu(day, track, s, i, ctx) }, '⋯'));
+    if (s.zh) actions.append(h('button', { class: 'btn', type: 'button', onclick: () => this.copyZh(s.zh) }, icon('copy'), `${this.local.label} 복사`));
+    actions.append(h('button', { class: 'btn icon', type: 'button', 'aria-label': '더보기', title: '더보기', onclick: () => this.openStopMenu(day, track, s, i, ctx) }, icon('more')));
     card.append(actions);
 
     if (this.editing) {
       const stops = ctx.stops;
       card.append(h('div', { class: 'edit-row' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editStop(this, { day, track, stop: s }) }, '✏️ 수정'),
-        h('button', { class: 'btn sm', type: 'button', disabled: i === 0, onclick: () => E.moveStop(this, day, track, s, -1) }, '⬆'),
-        h('button', { class: 'btn sm', type: 'button', disabled: i === stops.length - 1, onclick: () => E.moveStop(this, day, track, s, +1) }, '⬇'),
-        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editStop(this, { day, track, stop: null, after: s.id }) }, '➕ 아래에 추가'),
-        h('button', { class: 'btn sm danger', type: 'button', onclick: () => E.deleteStop(this, day, track, s) }, '🗑')));
+        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editStop(this, { day, track, stop: s }) }, icon('pencil'), '수정'),
+        h('button', { class: 'btn sm', type: 'button', 'aria-label': '위로', title: '위로', disabled: i === 0, onclick: () => E.moveStop(this, day, track, s, -1) }, icon('up')),
+        h('button', { class: 'btn sm', type: 'button', 'aria-label': '아래로', title: '아래로', disabled: i === stops.length - 1, onclick: () => E.moveStop(this, day, track, s, +1) }, icon('down')),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => E.editStop(this, { day, track, stop: null, after: s.id }) }, icon('plus'), '아래에 추가'),
+        h('button', { class: 'btn sm danger', type: 'button', 'aria-label': '삭제', title: '삭제', onclick: () => E.deleteStop(this, day, track, s) }, icon('trash'))));
     }
     return card;
   }
@@ -587,34 +615,35 @@ export class App {
   openStopMenu(day, track, s, i, ctx) {
     const lo = this.linkOpts();
     const items = [];
-    const item = (label, onclick, attrs = {}) => {
+    const item = (ic, label, onclick, attrs = {}) => {
       const isLink = !!attrs.href;
-      return h(isLink ? 'a' : 'button', { class: 'menu-item', type: isLink ? null : 'button', ...attrs, onclick: e => { if (onclick) onclick(e); setTimeout(() => sheet.close(), 50); } }, label);
+      return h(isLink ? 'a' : 'button', { class: 'menu-item', type: isLink ? null : 'button', ...attrs, onclick: e => { if (onclick) onclick(e); setTimeout(() => sheet.close(), 50); } },
+        h('span', { class: 'mi-icon' }, icon(ic)), h('span', { class: 'mi-label' }, label), isLink ? icon('external', 'mi-ext') : null);
     };
-    if (A.hasPos(s)) items.push(item('📍 앱 지도에서 보기', () => this.focusOnMap(s.id)));
+    if (A.hasPos(s)) items.push(item('pin', '앱 지도에서 보기', () => this.focusOnMap(s.id)));
     if (ctx.prev && A.hasPos(s)) {
       const url = MAP.route(s, { from: ctx.prev, kind: A.routeKind(s.move && s.move.mode), ...lo });
-      items.push(item(`🧭 이전 장소(${shortName(ctx.prev)}) → 여기 경로`, null, this.linkAttrs(url)));
+      items.push(item('nav', `이전 장소(${shortName(ctx.prev)}) → 여기 경로`, null, this.linkAttrs(url)));
     }
     if (A.hasPos(s)) {
-      items.push(item('🧭 걸어서 가는 길 (현재 위치에서)', null, this.linkAttrs(MAP.route(s, { kind: 'walk', ...lo }))));
-      items.push(item('🚕 차로 가는 길 (택시 탈 때 참고)', null, this.linkAttrs(MAP.route(s, { kind: 'car', ...lo }))));
-      items.push(item(`🗺️ ${MAP.name}에서 위치 보기`, null, this.linkAttrs(MAP.marker(s, lo))));
+      items.push(item('walk', '걸어서 가는 길 (현재 위치에서)', null, this.linkAttrs(MAP.route(s, { kind: 'walk', ...lo }))));
+      items.push(item('car', '차로 가는 길 (택시 탈 때 참고)', null, this.linkAttrs(MAP.route(s, { kind: 'car', ...lo }))));
+      items.push(item('map', `${MAP.name}에서 위치 보기`, null, this.linkAttrs(MAP.marker(s, lo))));
     }
-    if (s.zh) items.push(item(`🔍 ${MAP.name}에서 이름으로 검색`, null, this.linkAttrs(MAP.search(s, lo))));
-    if (s.zh) items.push(item(`📋 ${this.local.label} 이름 복사`, () => this.copyZh(s.zh)));
-    if (s.station) items.push(item(`📋 가까운 역 복사 (${s.station})`, () => this.copyZh(s.station)));
-    if (A.hasPos(s)) items.push(item(`🚇 근처 지하철역 찾기 (${MAP.name})`, null, this.linkAttrs(this.nearStationUrl(s))));
-    if (s.zh) items.push(item(`🀄 ${this.local.label} 크게 보여주기 (택시·직원)`, () => this.showZh(s)));
-    if (s.addr) items.push(item(`📋 ${this.local.label} 주소 복사`, () => this.copy(s.addr)));
+    if (s.zh) items.push(item('search', `${MAP.name}에서 이름으로 검색`, null, this.linkAttrs(MAP.search(s, lo))));
+    if (s.zh) items.push(item('copy', `${this.local.label} 이름 복사`, () => this.copyZh(s.zh)));
+    if (s.station) items.push(item('copy', `가까운 역 복사 (${s.station})`, () => this.copyZh(s.station)));
+    if (A.hasPos(s)) items.push(item('station', `근처 지하철역 찾기 (${MAP.name})`, null, this.linkAttrs(this.nearStationUrl(s))));
+    if (s.zh) items.push(item('type', `${this.local.label} 크게 보여주기 (택시·직원)`, () => this.showZh(s)));
+    if (s.addr) items.push(item('copy', `${this.local.label} 주소 복사`, () => this.copy(s.addr)));
     const st = findStation(s);
-    if (st) items.push(item(`${st.icon} ${st.name} 안내 (타는 법·나가는 법)`, () => setTimeout(() => this.openStation(st), 120)));
+    if (st) items.push(item(stIcon(st), `${st.name} 안내 (타는 법·나가는 법)`, () => setTimeout(() => this.openStation(st), 120)));
     const site = findSite(s);
-    if (site) items.push(item(`🗺️ ${site.name} 내부 동선 지도`, () => setTimeout(() => this.openSite(site), 120)));
-    items.push(item(this.store.done.has(s.id) ? '↩️ 완료 취소' : '✅ 완료 표시', () => this.store.toggleDone(s.id)));
+    if (site) items.push(item('map', `${site.name} 내부 동선 지도`, () => setTimeout(() => this.openSite(site), 120)));
+    items.push(item(this.store.done.has(s.id) ? 'undo' : 'circleCheck', this.store.done.has(s.id) ? '완료 취소' : '완료 표시', () => this.store.toggleDone(s.id)));
     if (this.store.canEdit) {
-      items.push(item('✏️ 이 장소 수정', () => E.editStop(this, { day, track, stop: s })));
-      items.push(item(s.skip ? '▶️ 다시 일정에 넣기' : '⏭️ 이번엔 건너뛰기 (같이 반영)', () => {
+      items.push(item('pencil', '이 장소 수정', () => E.editStop(this, { day, track, stop: s })));
+      items.push(item(s.skip ? 'undo' : 'skip', s.skip ? '다시 일정에 넣기' : '이번엔 건너뛰기 (같이 반영)', () => {
         this.store.commit({ type: 'stop.update', day: day.id, track: track.id, stopId: s.id, patch: { skip: !s.skip } });
       }));
     }
@@ -644,13 +673,13 @@ export class App {
     return h('figure', { class: `photo ${cls}` },
       h('img', { src: ph.data || photoPath(ph), alt: ph.alt, loading: 'lazy', decoding: 'async', onclick: () => this.openPhoto(ph) }),
       ph.src
-        ? h('figcaption', null, '📷 ', h('a', { href: ph.src, target: '_blank', rel: 'noopener' }, `${ph.author} · ${ph.license}`), ' · 위키미디어 공용')
-        : h('figcaption', null, '📷 ', ph.page ? h('a', { href: ph.page, target: '_blank', rel: 'noopener' }, `출처: ${ph.author}`) : ph.author));
+        ? h('figcaption', null, icon('camera'), h('a', { href: ph.src, target: '_blank', rel: 'noopener' }, `${ph.author} · ${ph.license}`), ' · 위키미디어 공용')
+        : h('figcaption', null, icon('camera'), ph.page ? h('a', { href: ph.page, target: '_blank', rel: 'noopener' }, `출처: ${ph.author}`) : ph.author));
   }
 
   openPhoto(ph) {
     openSheet({
-      title: `📷 ${ph.alt}`,
+      title: ph.alt,
       full: true,
       className: 'photo-sheet',
       body: h('div', { class: 'photo-big' },
@@ -697,7 +726,7 @@ export class App {
         h('p', { class: 'muted small' }, '위치 정보는 내 폰 지도에만 쓰이고 어디에도 저장·전송되지 않습니다.'));
     };
     draw();
-    openSheet({ title: '📍 위치 권한 켜는 법', body, full: true });
+    openSheet({ title: '위치 권한 켜는 법', body, full: true });
   }
 
   // ── 지도 ──────────────────────────────────────────────
@@ -716,15 +745,19 @@ export class App {
     const tools = this.el.mapTools;
     clear(tools);
     const lang = this.store.prefs.lang === 'en' ? 'en' : 'zh';
+    const fab = (ic, label, onclick, on = false) => h('button', { class: `btn map-btn map-${ic} ${on ? 'on' : ''}`, type: 'button', title: label, onclick }, icon(ic), h('span', { class: 'sr-only' }, label));
     tools.append(
-      MAP.tiles.langs && h('div', { class: 'seg small' },
-        h('button', { class: `seg-btn ${lang === 'zh' ? 'on' : ''}`, type: 'button', onclick: () => this.store.setPref('lang', 'zh') }, '중문'),
-        h('button', { class: `seg-btn ${lang === 'en' ? 'on' : ''}`, type: 'button', onclick: () => this.store.setPref('lang', 'en') }, '영문')),
-      h('button', { class: `btn sm ${this.map.locating ? 'on' : ''}`, type: 'button', onclick: () => this.toggleLocate() }, '◎ 내 위치'),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => this.map.fit(true) }, '📍 모든 핀'),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => this.toggleFullscreen(true) }, '⤢ 크게'),
-      h('a', { class: 'btn sm primary', href: MAP.multi(stops), target: '_blank', rel: 'noopener' }, `${MAP.name}에서 전체 보기`),
+      MAP.tiles.langs && h('div', { class: 'seg small map-lang' },
+        h('button', { class: `seg-btn ${lang === 'zh' ? 'on' : ''}`, type: 'button', onclick: () => this.store.setPref('lang', 'zh') }, '中'),
+        h('button', { class: `seg-btn ${lang === 'en' ? 'on' : ''}`, type: 'button', onclick: () => this.store.setPref('lang', 'en') }, 'EN')),
+      h('div', { class: 'map-fab' },
+        fab('locate', '내 위치', () => this.toggleLocate(), this.map.locating),
+        fab('fit', '모든 핀 보기', () => this.map.fit(true)),
+        fab('expand', '크게 보기', () => this.toggleFullscreen(true))),
     );
+    clear(this.el.mapFoot).append(
+      h('p', { class: 'map-note' }, '번호는 일정 순서 · 점선은 순서만 이은 선 (실제 경로 아님)'),
+      h('a', { class: 'btn sm tonal', href: MAP.multi(stops), target: '_blank', rel: 'noopener' }, icon('map'), `${MAP.name}에서 전체 보기`));
   }
 
   toggleLocate() {
@@ -771,7 +804,7 @@ export class App {
     if (!el) return;
     if (!this.myPos || !n || !A.hasPos(n)) { el.textContent = ''; return; }
     const m = distM(this.myPos, n);
-    el.textContent = `📍 ${m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`}`;
+    el.textContent = `· ${m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`}`;
   }
 
   renderNextBar(day, track, next) {
@@ -780,7 +813,9 @@ export class App {
     clear(bar);
     bar.hidden = false;
     if (!next) {
-      bar.append(h('div', { class: 'nb-text' }, h('div', { class: 'nb-label' }, day.title || ''), h('div', { class: 'nb-name' }, '이 날 일정 끝! 🎉')));
+      bar.append(h('div', { class: 'nb-text nb-end' },
+        h('span', { class: 'nb-num done' }, icon('check')),
+        h('div', null, h('div', { class: 'nb-label' }, day.title || ''), h('div', { class: 'nb-name' }, '이 날 일정 끝! 🎉'))));
       return;
     }
     const stops = track.stops;
@@ -788,12 +823,14 @@ export class App {
     const lo = this.linkOpts();
     appendKids(bar, [
       h('button', { class: 'nb-text', type: 'button', onclick: () => this.onMarker(next.id) },
-        h('div', { class: 'nb-label' }, '다음 목적지 ', h('span', { class: 'nb-dist' })),
-        h('div', { class: 'nb-name' }, `${n}. ${next.name}`),
-        next.zh ? h('div', { class: 'nb-zh', lang: 'zh-CN' }, next.zh) : null),
-      next.zh ? h('button', { class: 'btn nb-btn', type: 'button', onclick: () => this.copyZh(next.zh) }, this.local.label, h('br'), '복사') : null,
+        h('span', { class: 'nb-num' }, String(n)),
+        h('div', { class: 'nb-body' },
+          h('div', { class: 'nb-label' }, '다음 목적지', next.time ? ` · ${next.time}` : '', h('span', { class: 'nb-dist' })),
+          h('div', { class: 'nb-name' }, h('span', { class: 'sr-only' }, `${n}. `), next.name),
+          next.zh ? h('div', { class: 'nb-zh', lang: 'zh-CN' }, next.zh) : null)),
+      next.zh ? h('button', { class: 'btn nb-btn nb-copy', type: 'button', 'aria-label': `${this.local.label} 복사`, title: `${this.local.label} 복사`, onclick: () => this.copyZh(next.zh) }, icon('copy'), h('span', null, '복사')) : null,
       A.hasPos(next)
-        ? h('a', { class: 'btn primary nb-btn', ...this.linkAttrs(MAP.route(next, { kind: A.routeKind(next.move && next.move.mode), ...lo })) }, MAP.name, h('br'), '길찾기')
+        ? h('a', { class: 'btn primary nb-btn nb-go', ...this.linkAttrs(MAP.route(next, { kind: A.routeKind(next.move && next.move.mode), ...lo })) }, icon('nav'), h('span', null, '길찾기'))
         : null,
     ]);
   }
@@ -836,9 +873,9 @@ export class App {
 
   // 하위 탭 줄 (가이드·정보 공용)
   subTabs(subs, cur, onPick) {
-    const row = h('div', { class: 'sub-tabs' }, subs.map(([id, icon, label]) => h('button', {
+    const row = h('div', { class: 'sub-tabs' }, subs.map(([id, , label]) => h('button', {
       class: `sub-tab ${id === cur ? 'on' : ''}`, type: 'button', onclick: () => onPick(id),
-    }, h('span', null, icon), ' ', label)));
+    }, label)));
     requestAnimationFrame(() => { const a = row.querySelector('.sub-tab.on'); if (a) a.scrollIntoView({ inline: 'center', block: 'nearest' }); });
     return row;
   }
@@ -848,6 +885,11 @@ export class App {
       if (!this.guideOpen) this.guideOpen = new Set(['train']);
       if (card.open) this.guideOpen.add(id); else this.guideOpen.delete(id);
     });
+  }
+
+  // 묶음 제목 (예약·할 일): 아이콘 + 제목 + 설명
+  groupTitle(ic, title, hint) {
+    return h('h3', { class: `group-title g-${ic}` }, h('span', { class: 'gt-icon' }, icon(ic)), h('span', null, title), hint ? h('small', null, hint) : null);
   }
 
   stepList(steps) {
@@ -868,7 +910,7 @@ export class App {
         h('div', { class: 'st-zh', lang: 'zh-CN' }, st.zh),
         h('div', { class: 'muted small' }, st.sub)),
       st.floors && st.floors.length ? h('div', { class: 'floors' }, st.floors.map(([f, t]) => h('div', { class: 'floor' }, h('b', null, f), h('span', null, t)))) : null,
-      h('div', { class: 'photo-row' }, h('span', { class: 'muted small' }, '📷 사진으로 미리 보기'), STATION_PHOTOS.map(([q, ko]) => h('a', { class: 'chip', href: photoUrl(`${st.zh} ${q}`), target: '_blank', rel: 'noopener' }, ko))),
+      h('div', { class: 'photo-row' }, h('span', { class: 'muted small photo-row-label' }, icon('camera'), '사진으로 미리 보기'), STATION_PHOTOS.map(([q, ko]) => h('a', { class: 'chip', href: photoUrl(`${st.zh} ${q}`), target: '_blank', rel: 'noopener' }, ko))),
       focus === 'arrive' ? [part('arrive', '🚪 도착해서 나가기'), part('depart', '🚶 타러 가기 (출발)')]
         : [part('depart', '🚶 타러 가기 (출발)'), part('arrive', '🚪 도착해서 나가기')],
       st.tips && st.tips.length ? h('div', { class: 'note-box' }, h('ul', { class: 'rt-ul' }, st.tips.map(t => h('li', null, inline(t, this.richCtx()))))) : null,
@@ -878,7 +920,7 @@ export class App {
       body,
       full: true,
       actions: [
-        h('a', { class: 'btn', ...this.linkAttrs(MAP.search({ zh: st.zh }, lo)) }, `🗺️ ${MAP.name}에서 보기`),
+        h('a', { class: 'btn', ...this.linkAttrs(MAP.search({ zh: st.zh }, lo)) }, icon('map'), `${MAP.name}에서 보기`),
       ],
     });
   }
@@ -898,7 +940,7 @@ export class App {
       h('h4', { class: 'rt-h' }, '기차 타는 순서'),
       this.stepList(TRAIN_STEPS));
     sheet = openSheet({
-      title: `🚄 ${from ? shortName(from) : ''} → ${shortName(to)}`,
+      title: `${from ? shortName(from) : ''} → ${shortName(to)}`,
       body,
       full: true,
     });
@@ -910,11 +952,11 @@ export class App {
     const ctx = this.richCtx();
     const items = [];
     const mapBox = h('div', { class: 'site-map' });
-    const zoomBtn = h('button', { class: 'btn sm site-zoom', type: 'button' }, '🔍 크게');
+    const zoomBtn = h('button', { class: 'btn sm site-zoom', type: 'button' }, '크게');
     const foldBtn = h('button', { class: 'btn sm site-fold', type: 'button' });
     const setFold = on => {
       mapBox.classList.toggle('folded', on);
-      foldBtn.textContent = on ? '🗺️ 지도 펼치기' : '▲ 지도 접기';
+      foldBtn.textContent = on ? '지도 펼치기' : '지도 접기';
       zoomBtn.hidden = on;
       localStorage.setItem('tp.siteFold', on ? '1' : '');
     };
@@ -938,7 +980,7 @@ export class App {
     mapBox.append(svg);
     zoomBtn.addEventListener('click', () => {
       const on = mapBox.classList.toggle('zoom');
-      zoomBtn.textContent = on ? '↩ 원래 크기' : '🔍 크게';
+      zoomBtn.textContent = on ? '원래 크기' : '크게';
     });
     const list = h('ol', { class: 'site-list' });
     site.spots.forEach((s, i) => {
@@ -972,12 +1014,12 @@ export class App {
       scroll);
     setFold(localStorage.getItem('tp.siteFold') === '1');
     openSheet({
-      title: `🗺️ ${site.name} 내부 동선`,
+      title: `${site.name} 내부 동선`,
       body,
       full: true,
       className: 'site-sheet-wrap',
       actions: [
-        h('a', { class: 'btn', ...this.linkAttrs(MAP.search({ zh: site.zh }, lo)) }, `🗺️ ${MAP.name}에서 보기`),
+        h('a', { class: 'btn', ...this.linkAttrs(MAP.search({ zh: site.zh }, lo)) }, icon('map'), `${MAP.name}에서 보기`),
       ],
     });
   }
@@ -999,8 +1041,8 @@ export class App {
     const live = this.store.prefs.rateLive;
     const hint = '금액을 넣으면 원으로 바꿔 줍니다';
     const out = h('div', { class: 'conv-out empty' }, hint);
-    const gLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://www.google.com/search?q=1+CNY+to+KRW' }, '🔎 구글 환율');
-    const nLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent('위안 환율') }, '🔎 네이버 환율');
+    const gLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://www.google.com/search?q=1+CNY+to+KRW' }, icon('search'), '구글 환율');
+    const nLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent('위안 환율') }, icon('search'), '네이버 환율');
     const input = h('input', {
       class: 'conv-in',
       type: 'number',
@@ -1038,14 +1080,14 @@ export class App {
     const small = h('small', null, `1위안 = ${rate}원 · ${src}`);
     this.conv = { small, input, inputW };
     if (cur === 'money') v.append(h('div', { class: 'card conv' },
-      h('div', { class: 'conv-title' }, '💱 위안 → 원 ', small),
+      h('div', { class: 'conv-title' }, '위안 → 원 ', small),
       h('div', { class: 'conv-row' }, input, h('span', null, '¥')),
       out,
-      h('div', { class: 'conv-title conv-sub' }, '💱 원 → 위안'),
+      h('div', { class: 'conv-title conv-sub' }, '원 → 위안'),
       h('div', { class: 'conv-row' }, inputW, h('span', null, '₩')),
       outW,
       h('div', { class: 'row conv-links' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => this.fetchRate(true) }, '↻ 오늘 환율 받기'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => this.fetchRate(true) }, icon('refresh'), '오늘 환율 받기'),
         gLink, nLink)));
     if (cur === 'money') this.fetchRate(false);
 
@@ -1057,14 +1099,14 @@ export class App {
         h('div', { class: 'rt' }, this.rich(sec.body)));
       if (this.editing) {
         card.append(h('div', { class: 'edit-row' },
-          h('button', { class: 'btn sm', type: 'button', onclick: () => E.editInfo(this, sec) }, '✏️ 수정'),
-          h('button', { class: 'btn sm', type: 'button', disabled: i === 0, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: i >= 2 ? sections[i - 2].id : null }) }, '⬆'),
-          h('button', { class: 'btn sm', type: 'button', disabled: i === sections.length - 1, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: sections[i + 1].id }) }, '⬇'),
-          h('button', { class: 'btn sm danger', type: 'button', onclick: async () => { if (await confirmSheet(`'${sec.title}' 섹션을 지울까요?`, { ok: '지우기', danger: true })) this.store.commit({ type: 'info.delete', id: sec.id }); } }, '🗑')));
+          h('button', { class: 'btn sm', type: 'button', onclick: () => E.editInfo(this, sec) }, icon('pencil'), '수정'),
+          h('button', { class: 'btn sm', type: 'button', 'aria-label': '위로', title: '위로', disabled: i === 0, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: i >= 2 ? sections[i - 2].id : null }) }, icon('up')),
+          h('button', { class: 'btn sm', type: 'button', 'aria-label': '아래로', title: '아래로', disabled: i === sections.length - 1, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: sections[i + 1].id }) }, icon('down')),
+          h('button', { class: 'btn sm danger', type: 'button', 'aria-label': '삭제', title: '삭제', onclick: async () => { if (await confirmSheet(`'${sec.title}' 섹션을 지울까요?`, { ok: '지우기', danger: true })) this.store.commit({ type: 'info.delete', id: sec.id }); } }, icon('trash'))));
       }
       v.append(card);
     });
-    if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editInfo(this, null) }, '➕ 정보 섹션 추가'));
+    if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editInfo(this, null) }, icon('plus'), '정보 섹션 추가'));
     v.append(h('div', { class: 'list-end' }));
   }
 
@@ -1117,7 +1159,7 @@ export class App {
     // 요약
     const next = g.soon[0];
     v.append(h('div', { class: 'card bk-head' },
-      h('h3', null, '🎟️ 예약·발권 한눈에'),
+      h('h3', null, '예약·발권 한눈에'),
       h('p', { class: 'muted small' }, `담당: ${who || '-'} · 2026년 11월 조사 기준 · 예약할 때 공식 화면에서 시간·요금 한 번 더 확인`),
       h('div', { class: 'progress' },
         h('div', { class: 'bar' }, h('i', { style: { width: must.length ? `${Math.round(mustDone / must.length * 100)}%` : '0%' } })),
@@ -1127,11 +1169,11 @@ export class App {
         h('span', { class: 'bk-stat' }, h('b', null, String(g.soon.length)), '오픈 예정'),
         h('span', { class: 'bk-stat' }, h('b', null, String(g.site.length)), '현장 구매'),
         h('span', { class: 'bk-stat ok' }, h('b', null, String(g.done.length)), '완료')),
-      next ? h('div', { class: 'bk-next' }, '⏰ 다음 오픈 ', h('b', null, `${mdLabel(next.opens)} · D-${dayDiff(today, next.opens)}`), ` — ${g.soon.filter(c => c.opens === next.opens).map(c => c.title).join(', ')}`) : null));
+      next ? h('div', { class: 'bk-next' }, icon('hourglass'), '다음 오픈 ', h('b', null, `${mdLabel(next.opens)} · D-${dayDiff(today, next.opens)}`), ` — ${g.soon.filter(c => c.opens === next.opens).map(c => c.title).join(', ')}`) : null));
 
-    const sec = (title, hint, list, opts = {}) => {
+    const sec = (ic, title, hint, list, opts = {}) => {
       if (!list.length) return;
-      v.append(h('h3', { class: 'group-title' }, title, hint ? h('small', null, ` ${hint}`) : null));
+      v.append(this.groupTitle(ic, title, hint));
       if (opts.byOpen) {
         // 오픈일별로 묶어서 달력처럼
         const days = [...new Set(list.map(c => c.opens))];
@@ -1146,11 +1188,11 @@ export class App {
       }
     };
     if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 표시는 편집 권한(토큰)이 있어야 같이 저장된다.'));
-    sec('🔥 지금 예약하기', '이미 열렸거나 열리는 날이 정해지지 않은 것', g.now);
-    sec('⏳ 오픈 예정', '이 날짜에 예약·판매가 열린다', g.soon, { byOpen: true });
-    sec('🎫 현장에서 산다', '미리 예약 없음', g.site);
-    sec('🤔 필요할 때만', '일정상 안 해도 되는 것', g.opt);
-    sec('✅ 완료', '', g.done);
+    sec('flame', '지금 예약하기', '이미 열렸거나 열리는 날이 정해지지 않은 것', g.now);
+    sec('hourglass', '오픈 예정', '이 날짜에 예약·판매가 열린다', g.soon, { byOpen: true });
+    sec('store', '현장에서 산다', '미리 예약 없음', g.site);
+    sec('sparkle', '필요할 때만', '일정상 안 해도 되는 것', g.opt);
+    sec('circleCheck', '완료', '', g.done);
     if (!items.length) v.append(h('div', { class: 'card empty' }, '예약 항목이 없습니다'));
     v.append(h('div', { class: 'list-end' }));
   }
@@ -1166,7 +1208,7 @@ export class App {
       class: `check-box ${c.done ? 'on' : ''}`, type: 'button', disabled: !this.store.canEdit,
       'aria-label': c.done ? '완료 취소' : '완료',
       onclick: () => this.store.commit({ type: 'check.update', id: c.id, patch: { done: !c.done, doneBy: this.store.me || '', doneAt: Date.now() } }),
-    }, c.done ? '✓' : '');
+    }, icon('check'));
     const ctx = this.richCtx();
     return h('div', { class: `bk-row ${c.done ? 'is-done' : ''}` },
       box,
@@ -1174,15 +1216,15 @@ export class App {
         h('div', { class: 'bk-title' }, c.title),
         h('div', { class: 'check-meta' },
           c.need ? h('span', { class: `pill need-${NEED[c.need] || 'check'}` }, c.need) : null,
-          c.date ? h('span', { class: 'pill' }, `📅 ${mdLabel(c.date)} 방문`) : null,
-          c.for ? h('span', { class: 'pill who' }, `👤 ${c.for}`) : null,
+          c.date ? h('span', { class: 'pill' }, icon('calendar'), `${mdLabel(c.date)} 방문`) : null,
+          c.for ? h('span', { class: 'pill who' }, icon('user'), c.for) : null,
           open,
           c.done && c.doneBy ? h('span', { class: 'pill muted' }, `${c.doneBy} 완료`) : null),
-        c.where ? h('div', { class: 'bk-line' }, '📱 ', inline(c.where, ctx)) : null,
-        c.cost ? h('div', { class: 'bk-line' }, '💰 ', c.cost) : null,
+        c.where ? h('div', { class: 'bk-line' }, h('span', { class: 'bk-k' }, '어디서'), h('span', null, inline(c.where, ctx))) : null,
+        c.cost ? h('div', { class: 'bk-line' }, h('span', { class: 'bk-k' }, '비용'), h('span', null, c.cost)) : null,
         c.note ? h('details', { class: 'bk-note' }, h('summary', null, '자세히'), h('div', null, this.rich(c.note))) : null,
-        c.link ? h('a', { class: 'chip', href: c.link, target: '_blank', rel: 'noopener' }, '🔗 링크 열기') : null),
-      this.editing ? h('button', { class: 'btn sm', type: 'button', onclick: () => E.editCheck(this, c) }, '✏️') : null);
+        c.link ? h('a', { class: 'chip', href: c.link, target: '_blank', rel: 'noopener' }, icon('link'), '링크 열기') : null),
+      this.editing ? h('button', { class: 'btn sm', type: 'button', 'aria-label': '수정', title: '수정', onclick: () => E.editCheck(this, c) }, icon('pencil')) : null);
   }
 
   // ── 준비 체크리스트 ───────────────────────────────────
@@ -1212,18 +1254,18 @@ export class App {
     groups.now.sort(byDate);
     groups.soon.sort(byDate);
     groups.onsite.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-    const sec = (title, list, hint) => {
+    const sec = (ic, title, list, hint) => {
       if (!list.length) return;
-      v.append(h('h3', { class: 'group-title' }, title, hint ? h('small', null, ` ${hint}`) : null));
+      v.append(this.groupTitle(ic, title, hint));
       v.append(h('div', { class: 'card check-list' }, list.map(c => this.checkRow(c, today))));
     };
     if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 표시는 편집 권한(토큰)이 있어야 같이 저장된다.'));
-    sec('🔥 지금 할 것', groups.now, '예약이 열렸거나 날짜가 정해지지 않은 것');
-    sec('⏳ 예약 오픈 예정', groups.soon);
-    sec('🎟️ 현장 구매·무료', groups.onsite);
-    sec('✅ 완료', groups.done);
+    sec('flame', '지금 할 것', groups.now, '예약이 열렸거나 날짜가 정해지지 않은 것');
+    sec('hourglass', '예약 오픈 예정', groups.soon);
+    sec('store', '현장 구매·무료', groups.onsite);
+    sec('circleCheck', '완료', groups.done);
     if (!items.length) v.append(h('div', { class: 'card empty' }, '항목이 없습니다'));
-    if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editCheck(this, null) }, '➕ 항목 추가'));
+    if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editCheck(this, null) }, icon('plus'), '항목 추가'));
     v.append(h('div', { class: 'list-end' }));
   }
 
@@ -1241,20 +1283,20 @@ export class App {
       disabled: !this.store.canEdit,
       'aria-label': c.done ? '완료 취소' : '완료',
       onclick: () => this.store.commit({ type: 'check.update', id: c.id, patch: { done: !c.done, doneBy: this.store.me || '', doneAt: Date.now() } }),
-    }, c.done ? '✓' : '');
+    }, icon('check'));
     return h('div', { class: `check-row ${c.done ? 'is-done' : ''}` },
       box,
       h('div', { class: 'check-main', onclick: this.editing ? () => E.editCheck(this, c) : null },
         h('div', { class: 'check-title' }, c.title),
         h('div', { class: 'check-meta' },
           c.who ? h('span', { class: 'pill who' }, c.who) : null,
-          c.date ? h('span', { class: 'pill' }, `📅 ${mdLabel(c.date)}`) : null,
+          c.date ? h('span', { class: 'pill' }, icon('calendar'), mdLabel(c.date)) : null,
           c.onsite ? h('span', { class: 'pill' }, '현장') : null,
           status,
           c.done && c.doneBy ? h('span', { class: 'pill muted' }, `${c.doneBy} 완료`) : null),
         c.note ? h('div', { class: 'check-note' }, this.rich(c.note)) : null,
-        c.link ? h('a', { class: 'chip', href: c.link, target: '_blank', rel: 'noopener', onclick: e => e.stopPropagation() }, '🔗 링크 열기') : null),
-      this.editing ? h('button', { class: 'btn sm', type: 'button', onclick: () => E.editCheck(this, c) }, '✏️') : null);
+        c.link ? h('a', { class: 'chip', href: c.link, target: '_blank', rel: 'noopener', onclick: e => e.stopPropagation() }, icon('link'), '링크 열기') : null),
+      this.editing ? h('button', { class: 'btn sm', type: 'button', 'aria-label': '수정', title: '수정', onclick: () => E.editCheck(this, c) }, icon('pencil')) : null);
   }
 
   // ── 설정 ──────────────────────────────────────────────
@@ -1298,7 +1340,7 @@ export class App {
       MAP.id === 'amap' ? h('p', { class: 'muted' }, '안드로이드 폰에서는 고덕 앱이 바로 열립니다. 아이폰·PC는 웹 고덕지도로 열리고, 앱이 깔려 있으면 거기서 앱으로 넘어갑니다. 안 열리면 "웹페이지로 열기"로 바꿔 보십시오.') : null,
 
       h('label', { class: 'set-label' }, '내 위치'),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); setTimeout(() => this.openLocationHelp(), 120); } }, '📍 위치 권한 켜는 법'),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); setTimeout(() => this.openLocationHelp(), 120); } }, icon('locate'), '위치 권한 켜는 법'),
 
       h('label', { class: 'set-label' }, '지도 글자'),
       seg('lang', [['zh', '중문'], ['en', '영문']]),
@@ -1315,7 +1357,7 @@ export class App {
       meta && meta.updatedAt ? h('p', { class: 'muted' }, `일정 최종 수정: ${new Date(meta.updatedAt).toLocaleString('ko-KR')} (${meta.updatedBy || '?'}) · 버전 ${meta.rev || 0}`) : null,
       s.error && s.status !== 'ok' ? h('p', { class: 'muted small' }, String(s.error.message || s.error)) : null,
       h('div', { class: 'row' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => { s.refresh({ force: true }); toast('새로 불러오는 중…'); } }, '↻ 지금 동기화'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { s.refresh({ force: true }); toast('새로 불러오는 중…'); } }, icon('refresh'), '지금 동기화'),
         s.pending.length ? h('button', {
           class: 'btn sm danger', type: 'button',
           onclick: async () => { if (await confirmSheet(`아직 저장 못 한 수정 ${s.pending.length}건을 버릴까요?`, { ok: '버리기', danger: true })) { s.discardPending(); toast('버렸습니다'); } },
@@ -1325,12 +1367,12 @@ export class App {
       h('label', { class: 'set-label' }, '이 기기에 저장된 일정'),
       storeLine,
       h('div', { class: 'row' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => { if (s.exportBackup()) toast('백업 파일을 내려받았습니다 (다운로드 폴더)'); } }, '💾 일정 백업 파일 받기')),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { if (s.exportBackup()) toast('백업 파일을 내려받았습니다 (다운로드 폴더)'); } }, icon('save'), '일정 백업 파일 받기')),
       h('p', { class: 'muted small' }, '일정은 이 폰 안(브라우저 저장소)에 저장돼서 인터넷이 없어도 열립니다. 백업 파일은 비밀번호 없이 열리는 파일이니 공유하지 마십시오.'),
 
       h('label', { class: 'set-label' }, '오프라인 지도'),
       h('p', { class: 'muted' }, '와이파이에서 미리 저장해 두면 인터넷이 끊겨도 지도가 보입니다 (장소 주변만, 수십 MB).'),
-      h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); this.prefetchMap(); } }, '⬇ 지도 미리 저장'), tileInfo),
+      h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); this.prefetchMap(); } }, icon('download'), '지도 미리 저장'), tileInfo),
 
       h('label', { class: 'set-label' }, '잠금'),
       h('button', {
@@ -1341,7 +1383,7 @@ export class App {
             location.reload();
           }
         },
-      }, '🔒 이 기기 잠그기'),
+      }, icon('lock'), '이 기기 잠그기'),
       h('p', { class: 'muted small' }, `앱 빌드 ${(s.cfg && s.cfg.build) || '-'}`),
     );
     return body;

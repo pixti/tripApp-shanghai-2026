@@ -39,7 +39,7 @@ try {
   await ev(`(() => { const d = document.querySelector('#stop-d5-04 details.tmi'); d.open = true; d.scrollIntoView({ block: 'start' }); })()`);
   await shot('3-guide.png');
   await tab('Day 3'); await sleep(800);
-  await ev(`[...document.querySelectorAll('#stop-d3-06 .actions .btn')].find(b => b.textContent.includes('⋯')).click()`);
+  await ev(`document.querySelector('#stop-d3-06 .actions .btn.icon').click()`);
   await wait(`!!document.querySelector('.menu')`);
   await ev(`[...document.querySelectorAll('.menu-item')].find(b => b.textContent.includes('크게 보여주기')).click()`);
   await wait(`!!document.querySelector('.zh-big')`);

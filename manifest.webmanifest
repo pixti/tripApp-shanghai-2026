@@ -1,5 +1,5 @@
 {
-  "name": "tripApp-shanghai-2026",
+  "name": "상하이 여행 2026",
   "short_name": "상하이 여행",
   "description": "같이 쓰는 여행 일정 · 고덕지도",
   "lang": "ko",
@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f3f4f7",
+  "background_color": "#f2f4f6",
   "theme_color": "#ffffff",
   "icons": [
     {

@@ -1,6 +1,7 @@
 // 아래에서 올라오는 창(시트), 알림(토스트), 중국어 크게 보여주기
 // 안드로이드 뒤로가기 버튼으로 맨 위 창이 닫히도록 history를 사용
 import { h, clear } from './util.js';
+import { icon } from './icons.js';
 
 const stack = [];
 let ignorePop = 0;
@@ -39,8 +40,9 @@ export function openLayer(el, { onClose } = {}) {
 export function openSheet({ title, body, actions, full = false, className = '', onClose } = {}) {
   const root = document.getElementById('sheet-root');
   const head = h('div', { class: 'sheet-head' },
+    h('i', { class: 'sheet-grip', 'aria-hidden': 'true' }),
     h('div', { class: 'sheet-title' }, title || ''),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': '닫기', onclick: () => layer.close() }, '✕'));
+    h('button', { class: 'icon-btn sheet-x', type: 'button', 'aria-label': '닫기', onclick: () => layer.close() }, icon('x')));
   const bodyEl = h('div', { class: 'sheet-body' }, body);
   const actEl = actions ? h('div', { class: 'sheet-actions' }, actions) : null;
   const panel = h('div', { class: `sheet ${full ? 'full' : ''} ${className}`, role: 'dialog', 'aria-modal': 'true' }, head, bodyEl, actEl);
@@ -88,7 +90,7 @@ export function toast(msg, { action, ms = 2600 } = {}) {
 }
 
 // 택시 기사·직원에게 보여줄 큰 중국어 화면
-export function showChinese({ zh, addr, ko, title = '중국어 보여주기', phrase = '师傅，请带我去这里。', phraseKo = '(기사님, 여기로 가 주세요)', lang = 'zh-CN', routeLabel = '🧭 길찾기', onCopy, onRoute }) {
+export function showChinese({ zh, addr, ko, title = '중국어 보여주기', phrase = '师傅，请带我去这里。', phraseKo = '(기사님, 여기로 가 주세요)', lang = 'zh-CN', routeLabel = '길찾기', onCopy, onRoute }) {
   let wakeLock = null;
   if (navigator.wakeLock && navigator.wakeLock.request) {
     navigator.wakeLock.request('screen').then(w => { wakeLock = w; }).catch(() => {});
@@ -99,9 +101,9 @@ export function showChinese({ zh, addr, ko, title = '중국어 보여주기', ph
     addr ? h('div', { class: 'zh-addr', lang }, addr) : null,
     ko ? h('div', { class: 'zh-ko' }, ko) : null);
   const actions = [
-    h('button', { class: 'btn', type: 'button', onclick: () => onCopy && onCopy([zh, addr].filter(Boolean).join(' ')) }, '📋 복사'),
+    h('button', { class: 'btn', type: 'button', onclick: () => onCopy && onCopy([zh, addr].filter(Boolean).join(' ')) }, icon('copy'), '복사'),
   ];
-  if (onRoute) actions.push(h('a', { class: 'btn primary', href: onRoute.href, target: onRoute.target || '_self', rel: 'noopener' }, routeLabel));
+  if (onRoute) actions.push(h('a', { class: 'btn primary', href: onRoute.href, target: onRoute.target || '_self', rel: 'noopener' }, icon('nav'), routeLabel));
   return openSheet({
     title,
     body,

@@ -52,6 +52,11 @@
 
 **아이폰 (사파리)**: 공유 버튼 → **홈 화면에 추가**
 
+**안드로이드 APK로 설치** (크롬 메뉴 없이 파일로 바로 설치)
+1. PC에서 `apk.bat` → `dist/shanghai-trip.apk` 생성
+2. 파일을 폰으로 옮겨 열기 → "출처를 알 수 없는 앱" 허용 → 설치
+3. 앱 화면은 배포된 사이트 그대로라 `deploy.bat` 만 하면 앱도 최신 (APK를 다시 만들 필요 없음)
+
 > 중국에서는 앱 설치가 막힐 수 있으니 출국 전에 설치해 두세요. 설치 후에는 중국에서도 정상 동작합니다.
 
 ## 사용법
@@ -104,6 +109,7 @@ Node.js만 있으면 됩니다 (외부 패키지 없음).
 | `preview.bat` | PC 미리보기 `http://localhost:8080` (가짜 저장소로 편집까지 시험) |
 | `deploy.bat` | GitHub에 올리기 · Pages 반영 확인 (폰에서 고친 일정은 유지) |
 | `routes.bat` | 고덕에서 구간 경로 새로 받기 (중국 낮 시간에만) |
+| `apk.bat` | 안드로이드 APK 만들기 → `dist/shanghai-trip.apk` (TWA, JDK 17 + Android SDK 필요) |
 
 ```bash
 node tools/trip.mjs pull     # GitHub의 최신 일정 → private/trip.json
@@ -147,8 +153,17 @@ config.js                    암호화된 설정 (자동 생성)
 data/trip.enc.json           암호화된 일정
 vendor/leaflet/              Leaflet 1.9.4 (원본 해시 확인)
 tools/                       미리보기 · 배포 · 데이터 도구 · 테스트
-private/                     평문 일정·비밀번호 (Git 제외)
+android/                     APK 프로젝트 (TWA, Bubblewrap으로 생성) — 앱 이름·아이콘·색: twa-manifest.json, app/build.gradle
+private/                     평문 일정·비밀번호·APK 서명 키 (Git 제외)
 ```
+
+### APK (TWA)
+
+`android/`는 배포된 사이트를 크롬 엔진으로 띄우는 안드로이드 앱입니다 (고덕 앱 바로 열기·내 위치·오프라인 저장이 크롬과 똑같이 동작).
+
+- 빌드 도구: JDK 17 + Android SDK (`platforms;android-36`, `build-tools;36.0.0`)를 `%LOCALAPPDATA%\tripapp-android\jdk17`, `…\sdk` 에 두면 `apk.bat` 이 찾아 씀 (다른 위치면 환경변수 `TRIP_ANDROID`)
+- 서명 키 `private/android.keystore` 는 처음 빌드 때 자동 생성. **잃어버리면 같은 앱으로 업데이트 설치가 안 되니 `private/` 를 백업**
+- 위쪽 주소창 없애기: 빌드 때 나오는 `dist/assetlinks.json` 을 `https://pixti.github.io/.well-known/assetlinks.json` 에 올려야 함 (`pixti.github.io` 저장소 + Pages). 없으면 앱 위에 작은 주소 줄이 보임
 
 ---
 

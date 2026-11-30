@@ -351,7 +351,7 @@ async function main() {
   await B.waitFor(`!!document.querySelector('.check-box')`);
   await Promise.all([
     B.eval(`(() => { [...document.querySelectorAll('.bk-row')].find(r => r.textContent.includes('예원 입장권')).querySelector('.check-box').click(); return true; })()`),
-    A.eval(`(() => { [...document.querySelectorAll('#stop-d3-07 .edit-row .btn')].find(b => b.textContent.includes('⬆')).click(); return true; })()`),
+    A.eval(`(() => { document.querySelector('#stop-d3-07 .edit-row .btn[aria-label="위로"]').click(); return true; })()`),
   ]);
   await A.waitFor(`(async () => (await (await fetch('/__gh/_state')).json()).puts.length >= 3)()`, 25000, '두 저장 모두 끝');
   await fetch(`http://localhost:${PORT}/__gh/_delay?ms=0`, { method: 'POST' });

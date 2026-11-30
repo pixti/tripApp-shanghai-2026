@@ -35,6 +35,12 @@ function registerSW() {
   });
 }
 
+// 잠금 화면 제목: index.html 의 application-name (없으면 설정의 제목)
+function appName() {
+  const m = document.querySelector('meta[name="application-name"]');
+  return (m && m.content) || store.cfg.title || '여행 플래너';
+}
+
 function showLock() {
   const lock = $('#lock');
   const appEl = $('#app');
@@ -71,8 +77,8 @@ function showLock() {
       }
     },
   },
-  h('div', { class: 'lock-icon' }, '🗺️'),
-  h('h1', null, store.cfg.title || '여행 플래너'),
+  h('img', { class: 'lock-icon', src: 'icons/icon-192.png', alt: '', width: 72, height: 72 }),
+  h('h1', null, appName()),
   h('p', { class: 'muted' }, '같이 가는 사람끼리 정한 여행 비밀번호를 입력하십시오.'),
   input,
   h('label', { class: 'chk' }, remember, ' 이 기기에서 기억하기'),
