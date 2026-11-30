@@ -9,10 +9,12 @@ export const STAYS = [
   { match: /^外滩$/, min: 60, max: 120, tip: '해 진 뒤 야경 산책 추천' },
   { match: /东方明珠/, min: 120, max: 180, tip: '주말·저녁엔 엘리베이터 줄이 김' },
   { match: /^人民广场/, min: 30, max: 60, tip: '박물관 관람 시간은 따로' },
+  { match: /滨江大道/, min: 30, max: 60, tip: '와이탄 건너편 강변 산책로' }, // 출처 없음 — 짐작
   { match: /南京路步行街/, min: 60, max: 120, tip: '네온 켜지는 저녁이 볼만함' },
   { match: /黄浦江/, min: 45, max: 60, tip: '승선 대기 20~30분은 따로' },
   { match: /^豫园$/, min: 90, max: 150, tip: '월요일 휴관 · 오후 늦게는 입장 마감 확인' },
-  { match: /朵云书院|上海中心/, min: 120, max: 180, tip: '52층 서점(朵云书院)은 위챗 사전 예약' },
+  { match: /朵云书院/, min: 60, max: 120, tip: '위챗 사전 예약 · 창가 자리는 음료 주문' },
+  { match: /上海中心/, min: 120, max: 180, tip: '118층 전망대 기준 · 52층 서점은 따로 예약' },
   { match: /田子坊/, min: 60, max: 120, tip: '주말 낮(11~17시)은 매우 붐빔' },
   { match: /武康大楼|武康路/, min: 60, max: 90, tip: '건물 사진은 길 건너 교차로에서 · 武康路 산책 포함' },
   { match: /星巴克臻选/, min: 45, max: 90, tip: '평일 오전 11시 전이 한산' },
@@ -136,7 +138,11 @@ const SOFT = [
   [/오후/, 14 * 60], [/저녁|디너|석식/, 18 * 60], [/야경|밤/, 19 * 60], [/야식/, 21 * 60 + 30],
 ];
 function softAnchor(label) {
-  const hit = label && SOFT.find(([re]) => re.test(label));
+  if (!label) return null;
+  // "18–19시", "18시", "18:00~19:00" → 그 시각부터
+  const n = /^(\d{1,2})(?::(\d{2}))?\s*(?:시|[–~-])/.exec(label);
+  if (n && +n[1] < 24) return +n[1] * 60 + (n[2] ? +n[2] : 0);
+  const hit = SOFT.find(([re]) => re.test(label));
   return hit ? hit[1] : null;
 }
 

@@ -254,5 +254,12 @@ await t('앞에 직접 적은 시간이 있으면 늦추지 않고 기다림, �
   assert.equal(tl.a.end, 14 * 60 + 50);
   assert.equal(tl.a.endGuess, false);
 });
+await t('「18–19시」「18시」「18:00~19:00」 글은 그 시각부터로 봄', () => {
+  for (const time of ['18–19시', '18시', '18:00~19:00']) {
+    const tl = S.timeline([{ id: 'h', cat: 'hotel', time: '15:00' }, { id: 'a', cat: 'sight', time, move: { text: '도보 10분' } }]);
+    assert.equal(tl.a.start, 18 * 60, time);
+    assert.equal(tl.a.label, time);
+  }
+});
 
 console.log(`\n${passed}개 통과${process.exitCode ? ' · 실패 있음' : ''}`);
