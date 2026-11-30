@@ -1,7 +1,7 @@
 // 일정 수정 = "작업(op)" 목록. 저장할 때 항상 서버의 최신 일정 위에 다시 적용해서
 // 두 사람이 동시에 고쳐도 서로의 수정이 지워지지 않게 한다. (같은 op를 두 번 적용해도 결과가 같게 설계)
 
-export const STOP_FIELDS = ['name', 'zh', 'station', 'addr', 'lat', 'lng', 'cat', 'time', 'desc', 'info', 'tmi', 'links', 'move', 'skip', 'review', 'route'];
+export const STOP_FIELDS = ['name', 'zh', 'station', 'addr', 'lat', 'lng', 'cat', 'time', 'desc', 'info', 'tmi', 'links', 'move', 'skip', 'review', 'route', 'stay'];
 const DAY_FIELDS = ['title', 'note'];
 const TRACK_FIELDS = ['label', 'note'];
 const CHECK_FIELDS = ['title', 'date', 'opens', 'who', 'done', 'doneBy', 'doneAt', 'onsite', 'note', 'link'];

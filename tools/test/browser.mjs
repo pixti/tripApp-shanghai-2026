@@ -295,7 +295,7 @@ async function main() {
   await A.idle(500);
   await A.shot('08b-day5-food.png');
   // 둘러보기·역사 가이드
-  await A.eval(`(() => { const d = document.querySelector('#stop-d5-04 details.tmi'); d.open = true; d.scrollIntoView({block:'start'}); })()`);
+  await A.eval(`(() => { const c = document.querySelector('#stop-d5-04'); if (!c.classList.contains('open')) c.querySelector('.stop-top').click(); const d = c.querySelector('details.tmi'); d.open = true; d.scrollIntoView({block:'start'}); })()`);
   await A.idle(400);
   assert.ok((await A.eval(`document.querySelector('#stop-d5-04 .tmi-body').textContent`)).includes('추천 동선'));
   assert.ok(!(await A.eval(`document.querySelector('#stop-d5-04 .tmi-body').textContent`)).includes('{zh:'), '가이드에 {zh: 글자 남음');

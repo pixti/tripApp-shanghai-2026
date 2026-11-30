@@ -14,6 +14,7 @@ import { SITES, findSite, siteMapSvg } from './sites.js';
 import { PHOTOS, findPhoto, photoPath } from './photos.js';
 import { icon, MOVE_ICON } from './icons.js';
 import { checkNow as checkAppUpdate } from './update.js';
+import { timeline, fmtClock, fmtDur, fmtRange, ARRIVE_TIP } from './stay.js';
 
 const SYNC_TEXT = {
   idle: ['●', '대기', 's-idle'],
@@ -47,6 +48,8 @@ export class App {
     this.map = null;
     this.mapSig = '';
     this.cardEls = new Map();
+    // 장소 카드 펼침 상태 (id → true/false). 없으면 「다음 목적지」만 펼침
+    this.stopOpen = new Map();
   }
 
   get data() {
@@ -395,11 +398,13 @@ export class App {
     if (!stops.length) {
       list.append(h('div', { class: 'card empty' }, '장소가 없다.', this.editing ? ' 아래 버튼으로 추가할 것.' : ''));
     }
+    const tl = timeline(stops);
+    if (stops.length) list.append(this.listTools(stops, tl));
     stops.forEach((s, i) => {
       const prev = i > 0 ? stops.slice(0, i).reverse().find(p => A.hasPos(p) && !p.skip) : null;
       const conn = this.moveRow(s, prev);
       if (conn) list.append(conn);
-      const card = this.stopCard(day, track, s, i, { next, prev, stops });
+      const card = this.stopCard(day, track, s, i, { next, prev, stops, tl });
       this.cardEls.set(s.id, card);
       list.append(card);
     });
@@ -518,17 +523,38 @@ export class App {
     const done = this.store.done.has(s.id);
     const isNext = ctx.next && ctx.next.id === s.id;
     const lo = this.linkOpts();
+    const open = this.isStopOpen(s, ctx.next);
     const card = h('article', {
-      class: `card stop ${done ? 'is-done' : ''} ${s.skip ? 'is-skip' : ''} ${isNext ? 'is-next' : ''}`,
+      class: `card stop ${done ? 'is-done' : ''} ${s.skip ? 'is-skip' : ''} ${isNext ? 'is-next' : ''} ${open ? 'open' : ''}`,
       id: `stop-${s.id}`,
     });
+    const t = (ctx.tl && ctx.tl[s.id]) || {};
 
     const badges = [];
     if (isNext) badges.push(h('span', { class: 'badge next' }, '다음'));
     if (s.skip) badges.push(h('span', { class: 'badge skip' }, '건너뜀'));
     if (s.review) badges.push(h('span', { class: 'badge review' }, '검토 필요'));
 
-    card.append(h('div', { class: 'stop-top' },
+    // 시간 줄: 10:30–12:30 · 2시간 (숙소·역·공항은 시작 시간만)
+    const when = [];
+    if (t.start != null) {
+      when.push(h('b', { class: 'time' }, t.rec && t.end != null && !t.endGuess ? `${fmtClock(t.start)}–${fmtClock(t.end)}` : fmtClock(t.start)));
+      if (t.rec && t.planned != null) when.push(h('span', null, fmtDur(t.planned)));
+      else if (t.rec) when.push(h('span', null, `약 ${fmtRange(t.rec)}`));
+      if (t.tight) when.push(h('span', { class: 'tight', title: `보통 ${fmtRange(t.rec)}` }, '빠듯'));
+    } else {
+      // 시간을 'HH:MM' 이 아닌 글로 적은 경우 (예: 저녁) — 그대로 보여줌
+      if (s.time) when.push(h('b', { class: 'time' }, s.time));
+      if (t.rec) when.push(h('span', null, `약 ${fmtRange(t.rec)}`));
+    }
+    const head = h('div', {
+      class: 'stop-top',
+      role: 'button',
+      tabindex: '0',
+      'aria-expanded': open ? 'true' : 'false',
+      onclick: e => { if (!e.target.closest('button, a')) this.toggleStop(s.id, card); },
+      onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); this.toggleStop(s.id, card); } },
+    },
       h('button', {
         class: `num cat-${s.cat || 'etc'}`,
         type: 'button',
@@ -536,54 +562,68 @@ export class App {
         onclick: () => this.focusOnMap(s.id),
       }, String(i + 1)),
       h('div', { class: 'stop-title' },
+        when.length ? h('div', { class: 'st-when' }, when) : null,
         h('div', { class: 'name' }, s.name || '(이름 없음)', ...badges),
         s.zh ? h('div', { class: 'zh', lang: 'zh-CN' }, s.zh) : null),
-      h('button', {
-        class: `done-btn ${done ? 'on' : ''}`,
-        type: 'button',
-        'aria-label': done ? '완료 취소' : '완료 표시',
-        onclick: () => this.store.toggleDone(s.id),
-      }, icon('check'))));
+      h('div', { class: 'stop-side' },
+        h('button', {
+          class: `done-btn ${done ? 'on' : ''}`,
+          type: 'button',
+          'aria-label': done ? '완료 취소' : '완료 표시',
+          onclick: () => this.store.toggleDone(s.id),
+        }, icon('check')),
+        icon('down', 'chev')));
+    card.append(head);
+    // 펼쳤을 때만 보이는 본문 (접혀 있어도 DOM 에는 있음)
+    const body = h('div', { class: 'sb-in' });
+    card.append(h('div', { class: 'stop-body' }, body));
 
     // 일정 데이터에 직접 넣은 사진(암호화돼 공개되지 않음)이 있으면 그것, 없으면 앱에 든 자유 라이선스 사진
     const shared = s.photoRef && this.data.trip && this.data.trip.photos && this.data.trip.photos[s.photoRef];
     const ph = s.photo ? { data: s.photo, alt: s.name, author: s.photoCredit || '직접 넣은 사진', license: '', src: '', page: s.photoSrc || '' }
       : shared ? { data: shared.data, alt: s.name, author: shared.credit || '직접 넣은 사진', license: '', src: '', page: shared.src || '' }
         : (s.photoRef && PHOTOS.find(x => x.id === s.photoRef)) || findPhoto(s);
-    if (ph) card.append(this.photoFigure(ph, 'stop-photo'));
+    if (ph) body.append(this.photoFigure(ph, 'stop-photo'));
 
     const meta = [];
-    if (s.time) meta.push(h('span', { class: 'time' }, icon('clock'), s.time));
     meta.push(h('span', { class: `cat cat-${CAT[s.cat] ? s.cat : 'etc'}` }, h('i', { class: 'cat-dot' }), cat.label));
-    card.append(h('div', { class: 'meta' }, meta));
-    if (s.desc) card.append(h('p', { class: 'desc' }, inline(s.desc)));
+    if (t.rec && !t.rec.own) meta.push(h('span', { class: `rec ${t.tight ? 'tight' : ''}` }, icon('hourglass'), `보통 ${fmtRange(t.rec)}`));
+    body.append(h('div', { class: 'meta' }, meta));
+    if (t.tight) body.append(h('p', { class: 'rec-tip tight' }, `일정상 ${fmtDur(t.planned)} — 보통 ${fmtRange(t.rec)} 걸림${t.rec.tip ? `. ${t.rec.tip}` : ''}`));
+    else if (t.rec && t.rec.tip) body.append(h('p', { class: 'rec-tip' }, t.rec.tip));
+    // 역·공항: 여기서 기차·비행기를 탈 때만 (다음 장소로 기차/비행기로 가거나, 공항이 그날 마지막일 때)
+    const after = ctx.stops.slice(i + 1).find(x => !x.skip);
+    const board = s.cat === 'station' ? after && after.move && after.move.mode === 'train'
+      : s.cat === 'airport' ? !after || (after.move && after.move.mode === 'flight') : false;
+    if (board && ARRIVE_TIP[s.cat]) body.append(h('p', { class: 'rec-tip' }, ARRIVE_TIP[s.cat]));
+    if (s.desc) body.append(h('p', { class: 'desc' }, inline(s.desc)));
     if (s.station) {
-      card.append(h('div', { class: 'station' },
+      body.append(h('div', { class: 'station' },
         h('span', { class: 'st-label' }, icon('station'), '가까운 역'),
         h('span', { class: 'st-name', lang: 'zh-CN' }, s.station),
         h('button', { class: 'mini', type: 'button', onclick: () => this.copyZh(s.station) }, '복사'),
         h('a', { class: 'mini', ...this.linkAttrs(MAP.search({ zh: s.station, lat: s.lat, lng: s.lng }, lo)) }, `${MAP.name}에서 보기`)));
     }
     if (s.info && s.info.length) {
-      card.append(h('ul', { class: 'info' }, s.info.map(line => h('li', null, inline(line, { onZh: t => this.showZh({ zh: t }, { taxi: false }), onCopy: t => this.copy(t) })))));
+      body.append(h('ul', { class: 'info' }, s.info.map(line => h('li', null, inline(line, { onZh: t => this.showZh({ zh: t }, { taxi: false }), onCopy: t => this.copy(t) })))));
     }
     if (s.tmi) {
-      card.append(h('details', { class: 'tmi' }, h('summary', null, icon('book'), '둘러보기 · 역사 · TMI'), h('div', { class: 'tmi-body' }, this.rich(s.tmi))));
+      body.append(h('details', { class: 'tmi' }, h('summary', null, icon('book'), '둘러보기 · 역사 · TMI'), h('div', { class: 'tmi-body' }, this.rich(s.tmi))));
     }
     if (s.links && s.links.length) {
-      card.append(h('div', { class: 'links' }, s.links.map(l => h('a', { class: 'chip', href: l.url, target: '_blank', rel: 'noopener' }, icon('link'), l.label || '링크'))));
+      body.append(h('div', { class: 'links' }, s.links.map(l => h('a', { class: 'chip', href: l.url, target: '_blank', rel: 'noopener' }, icon('link'), l.label || '링크'))));
     }
 
     const st = findStation(s);
     if (st) {
-      card.append(h('button', { class: 'st-guide', type: 'button', onclick: () => this.openStation(st) },
+      body.append(h('button', { class: 'st-guide', type: 'button', onclick: () => this.openStation(st) },
         h('span', { class: 'sg-icon' }, icon(stIcon(st))),
         h('span', { class: 'sg-text' }, h('b', null, `${st.name} 안내`), h('small', null, '타는 법 · 나가는 법 · 몇 층')),
         icon('right', 'sg-go')));
     }
     const site = findSite(s);
     if (site) {
-      card.append(h('button', { class: 'st-guide site-guide', type: 'button', onclick: () => this.openSite(site) },
+      body.append(h('button', { class: 'st-guide site-guide', type: 'button', onclick: () => this.openSite(site) },
         h('span', { class: 'sg-icon' }, icon('map')),
         h('span', { class: 'sg-text' }, h('b', null, `${site.name} 내부 동선 지도`), h('small', null, `추천 순서 · 꼭 볼 곳 · ${site.time}`)),
         icon('right', 'sg-go')));
@@ -599,7 +639,7 @@ export class App {
     }
     if (s.zh) actions.append(h('button', { class: 'btn', type: 'button', onclick: () => this.copyZh(s.zh) }, icon('copy'), `${this.local.label} 복사`));
     actions.append(h('button', { class: 'btn icon', type: 'button', 'aria-label': '더보기', title: '더보기', onclick: () => this.openStopMenu(day, track, s, i, ctx) }, icon('more')));
-    card.append(actions);
+    body.append(actions);
 
     if (this.editing) {
       const stops = ctx.stops;
@@ -611,6 +651,52 @@ export class App {
         h('button', { class: 'btn sm danger', type: 'button', 'aria-label': '삭제', title: '삭제', onclick: () => E.deleteStop(this, day, track, s) }, icon('trash'))));
     }
     return card;
+  }
+
+  isStopOpen(s, next) {
+    if (this.stopOpen.has(s.id)) return this.stopOpen.get(s.id);
+    return !!(next && next.id === s.id);
+  }
+
+  toggleStop(id, card, force) {
+    const open = force != null ? force : !card.classList.contains('open');
+    this.stopOpen.set(id, open);
+    card.classList.toggle('open', open);
+    const head = card.querySelector('.stop-top');
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    this.syncOpenAll();
+  }
+
+  syncOpenAll() {
+    const btn = this.el.list.querySelector('.lt-all');
+    if (!btn) return;
+    const cards = [...this.el.list.querySelectorAll('.stop')];
+    const all = cards.length > 0 && cards.every(c => c.classList.contains('open'));
+    btn.dataset.all = all ? '1' : '';
+    btn.querySelector('span').textContent = all ? '모두 접기' : '모두 펼치기';
+    btn.classList.toggle('flip', all);
+  }
+
+  // 장소 목록 위: 하루 시작–끝 · N곳 + [모두 펼치기]
+  listTools(stops, tl) {
+    const live = stops.filter(s => !s.skip);
+    const starts = live.map(s => tl[s.id] && tl[s.id].start).filter(x => x != null);
+    const last = live.length ? tl[live[live.length - 1].id] : null;
+    const endMin = last && (last.end != null ? last.end : last.start);
+    const parts = [];
+    const add = x => { if (parts.length) parts.push(' · '); parts.push(x); };
+    if (starts.length) add(h('b', null, `${fmtClock(starts[0])} 시작`));
+    if (starts.length && endMin != null) add(`${fmtClock(endMin)}${last.endGuess ? '쯤' : ''} 끝`);
+    add(`${live.length}곳`);
+    const btn = h('button', {
+      class: 'lt-all', type: 'button',
+      onclick: () => {
+        const open = !btn.dataset.all;
+        for (const c of this.el.list.querySelectorAll('.stop')) this.toggleStop(c.id.replace(/^stop-/, ''), c, open);
+      },
+    }, icon('down'), h('span', null, '모두 펼치기'));
+    setTimeout(() => this.syncOpenAll(), 0);
+    return h('div', { class: 'list-tools' }, h('div', { class: 'lt-sum' }, parts), btn);
   }
 
   openStopMenu(day, track, s, i, ctx) {
@@ -662,6 +748,7 @@ export class App {
   onMarker(id) {
     const card = this.cardEls.get(id);
     if (!card) return;
+    if (!card.classList.contains('open')) this.toggleStop(id, card, true);
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.classList.remove('flash');
     void card.offsetWidth;

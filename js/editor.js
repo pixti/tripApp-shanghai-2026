@@ -5,6 +5,7 @@ import { PickerMap } from './map.js';
 import { parseCoords, hasPos } from './amap.js';
 import { MAP } from './providers.js';
 import { CAT, MOVE } from './consts.js';
+import { recStay, fmtRange } from './stay.js';
 
 function field(label, input, hint) {
   return h('label', { class: 'fld' }, h('span', { class: 'fld-label' }, label), input, hint ? h('span', { class: 'fld-hint' }, hint) : null);
@@ -58,6 +59,7 @@ export function editStop(app, { day, track, stop, after = null }) {
     station: text(s.station, { placeholder: '예: 静安寺站', lang: 'zh-CN' }),
     cat: select(s.cat || 'sight', Object.entries(CAT).map(([k, v]) => [k, `${v.icon} ${v.label}`])),
     time: text(s.time, { placeholder: '예: 14:00 / 점심 / 저녁' }),
+    stay: h('input', { class: 'inp', type: 'number', min: '0', step: '5', inputmode: 'numeric', value: Number(s.stay) > 0 ? String(s.stay) : '' }),
     desc: text(s.desc, { placeholder: '한 줄 설명' }),
     info: area((s.info || []).join('\n'), 4, { placeholder: '⏰ 09:00–17:00\n🎫 입장료 50위안' }),
     tmi: area(s.tmi, 3),
@@ -105,6 +107,7 @@ export function editStop(app, { day, track, stop, after = null }) {
     field('가까운 지하철역 (현지어)', f.station, '복사해서 지도 앱에 붙여넣거나 역까지 길찾기용'),
     field('현지어 주소', f.addr),
     h('div', { class: 'grid2' }, field('종류', f.cat), field('시간', f.time)),
+    field('머무는 시간 (분)', f.stay, stayHint()),
     field('한 줄 설명', f.desc),
     h('fieldset', { class: 'fs-box' },
       h('legend', null, '📍 위치 (지도를 눌러서 고르기)'),
@@ -123,6 +126,12 @@ export function editStop(app, { day, track, stop, after = null }) {
     h('label', { class: 'chk' }, f.skip, ' 이번엔 건너뛰기 (지도·순서에서 빠짐)'),
     h('label', { class: 'chk' }, f.review, ' "검토 필요" 표시'),
   );
+
+  // 비워 두면 쓰는 값: 장소 표(중국어 이름) → 종류별 기본값
+  function stayHint() {
+    const r = recStay({ ...s, stay: null, cat: f.cat.value, zh: f.zh.value.trim() });
+    return r ? `비워 두면 보통 ${fmtRange(r)}로 계산` : '숙소·역·공항은 계산하지 않음';
+  }
 
   function useMyLocation() {
     if (!navigator.geolocation) return toast('위치를 쓸 수 없습니다');
@@ -149,6 +158,7 @@ export function editStop(app, { day, track, stop, after = null }) {
       station: f.station.value.trim(),
       cat: f.cat.value,
       time: f.time.value.trim(),
+      stay: parseInt(f.stay.value, 10) > 0 ? parseInt(f.stay.value, 10) : null,
       desc: f.desc.value.trim(),
       info: lines(f.info.value),
       tmi: f.tmi.value.trim(),

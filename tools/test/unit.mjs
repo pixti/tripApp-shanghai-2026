@@ -4,6 +4,7 @@ import * as C from '../../js/crypto.js';
 import { applyOps, describeOps } from '../../js/ops.js';
 import * as A from '../../js/amap.js';
 import { wgs2gcj, distM } from '../../js/gcj.js';
+import * as S from '../../js/stay.js';
 
 let passed = 0;
 async function t(name, fn) {
@@ -172,6 +173,49 @@ await t('한국(대구)·대만은 보정하지 않음, 쑤저우·항저우는 
   assert.deepEqual(wgs2gcj(25.03, 121.56), [25.03, 121.56]);
   assert.notDeepEqual(wgs2gcj(31.32, 120.62), [31.32, 120.62]);
   assert.notDeepEqual(wgs2gcj(30.25, 120.15), [30.25, 120.15]);
+});
+
+console.log('머무는 시간');
+await t('시간 글자 (1시간 30분, 1~1.5시간, 30분~1.5시간)', () => {
+  assert.equal(S.fmtDur(45), '45분');
+  assert.equal(S.fmtDur(120), '2시간');
+  assert.equal(S.fmtDur(95), '1시간 35분');
+  assert.equal(S.fmtRange({ min: 60, max: 90 }), '1~1.5시간');
+  assert.equal(S.fmtRange({ min: 30, max: 45 }), '30~45분');
+  assert.equal(S.fmtRange({ min: 30, max: 90 }), '30분~1.5시간');
+  assert.equal(S.fmtRange({ min: 120, max: 180 }), '2~3시간');
+});
+await t('권장 시간: 직접 넣은 값 → 장소 표 → 종류 기본값, 숙소·역은 없음', () => {
+  assert.equal(S.recStay({ zh: '拙政园', cat: 'sight' }).min, 120);
+  assert.equal(S.recStay({ zh: '拙政园', cat: 'sight', stay: 40 }).max, 40);
+  assert.equal(S.recStay({ zh: '某某饭店', cat: 'food' }).min, 60);
+  assert.equal(S.recStay({ zh: '上海站', cat: 'station' }), null);
+  assert.equal(S.recStay({ zh: '上海外滩茂悦大酒店', cat: 'hotel' }), null);
+  assert.equal(S.recStay({ zh: '大韩民国临时政府杭州旧址纪念馆', cat: 'sight' }).tip.includes('예약'), true);
+});
+await t('이동 시간 읽기: 고덕 경로 → "약 70분" / "1시간 20분"', () => {
+  assert.equal(S.moveMin({ route: { from: 'a', min: 24 }, move: { text: '약 70분' } }, { id: 'a' }), 24);
+  assert.equal(S.moveMin({ route: { from: 'x', min: 24 }, move: { text: '약 70분' } }, { id: 'a' }), 70);
+  assert.equal(S.moveMin({ move: { text: 'G7501 · 1시간 20분' } }), 80);
+  assert.equal(S.moveMin({ move: { text: '도보' } }), null);
+});
+await t('하루 시간표: 끝 = 다음 시작 − 이동(5분 내림), 빠듯 표시, 마지막은 짐작', () => {
+  const tl = S.timeline([
+    { id: 'h', cat: 'hotel', time: '09:00' },
+    { id: 'a', cat: 'sight', zh: '拙政园', time: '09:30', move: { text: '택시 10분' } },
+    { id: 'b', cat: 'food', time: '10:30', move: { text: '도보 7분' } },
+    { id: 'x', cat: 'sight', time: '11:00', skip: true },
+    { id: 'c', cat: 'sight', zh: '平江路', time: '13:00', move: { text: '도보 15분' } },
+  ]);
+  assert.equal(tl.a.end, 10 * 60 + 20); // 10:30 − 7분 = 10:23 → 10:20
+  assert.equal(tl.a.planned, 50);
+  assert.equal(tl.a.tight, true); // 졸정원 보통 2시간 이상
+  assert.equal(tl.b.planned, 135); // 10:30 ~ (13:00 − 15분 = 12:45)
+  assert.equal(tl.b.tight, false);
+  assert.equal(tl.x, undefined); // 건너뛴 곳은 계산에서 빠짐
+  assert.equal(tl.c.endGuess, true);
+  assert.equal(tl.c.end, 13 * 60 + 120); // 핑장루 1.5~2.5시간 중간
+  assert.equal(tl.h.rec, null);
 });
 
 console.log(`\n${passed}개 통과${process.exitCode ? ' · 실패 있음' : ''}`);

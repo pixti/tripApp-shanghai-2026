@@ -36,7 +36,7 @@ try {
   await ev(`(() => { const m = document.querySelector('.move.has-route'); m.scrollIntoView({ block: 'start' }); })()`);
   await shot('2-route.png');
   await tab('Day 5'); await tiles();
-  await ev(`(() => { const d = document.querySelector('#stop-d5-04 details.tmi'); d.open = true; d.scrollIntoView({ block: 'start' }); })()`);
+  await ev(`(() => { const c = document.querySelector('#stop-d5-04'); if (!c.classList.contains('open')) c.querySelector('.stop-top').click(); const d = c.querySelector('details.tmi'); d.open = true; d.scrollIntoView({ block: 'start' }); })()`);
   await shot('3-guide.png');
   await tab('Day 3'); await sleep(800);
   await ev(`document.querySelector('#stop-d3-06 .actions .btn.icon').click()`);

@@ -42,6 +42,7 @@ const ASSETS = [
   'js/photos.js',
   'js/icons.js',
   'js/update.js',
+  'js/stay.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
 ];
