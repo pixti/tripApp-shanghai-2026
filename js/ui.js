@@ -40,6 +40,9 @@ function shortName(s) {
   return String((s && s.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
 }
 
+// 할 일 중 마운자로 항목 (id 가 c-mj- 로 시작)
+const mjItems = data => ((data && data.checklist) || []).filter(c => /^c-mj-/.test(c.id || ''));
+
 export class App {
   constructor(store) {
     this.store = store;
@@ -366,6 +369,13 @@ export class App {
         doneN ? h('button', { class: 'link-btn', type: 'button', onclick: () => this.store.clearDone(stops.map(s => s.id)) }, '초기화') : null),
     );
     if (day.note) head.append(this.noteBox(day.note));
+    const mj = mjItems(this.data).filter(c => !c.done && c.date === day.date);
+    if (mj.length) {
+      head.append(h('button', { class: 'mj-link', type: 'button', onclick: () => { this.infoSub = 'mj'; this.setTab('info'); } },
+        h('span', { class: 'mj-ic' }, '💉'),
+        h('span', { class: 'mj-txt' }, h('b', null, '마운자로'), ` · ${mj.map(c => c.short || c.title.replace(/^마운자로[:·]?\s*/, '')).join(' · ')}`),
+        icon('right')));
+    }
     if (this.editing) {
       head.append(h('div', { class: 'edit-row' },
         h('button', { class: 'btn sm', type: 'button', onclick: () => E.editDay(this, day, track) }, icon('pencil'), '제목·메모 수정')));
@@ -1125,7 +1135,7 @@ export class App {
     // 하위 탭: 정보 섹션 id → 묶음 (모르는 섹션은 「기타」)
     const GROUP = { 'i-pay': 'money', 'i-flight': 'trip', 'i-hotel': 'trip', 'i-carry': 'trip', 'i-transport': 'trip', 'i-entry': 'entry', 'i-mounjaro': 'mj', 'i-weather': 'life', 'i-dianping': 'life', 'i-shop': 'life', 'i-phrase': 'words', 'i-sos': 'sos' };
     const sectionsAll = this.data.info || [];
-    const groupOf = sec => GROUP[sec.id] || 'etc';
+    const groupOf = sec => GROUP[sec.id] || (/^i-mj-/.test(sec.id) ? 'mj' : 'etc');
     const SUBS = [['money', '💱', '환율·결제'], ['trip', '✈️', '항공·숙소'], ['entry', '🛂', '입국·통신'], ['mj', '💉', '마운자로'], ['life', '🧥', '생활·쇼핑'], ['words', '🗣️', '중국어'], ['sos', '🆘', '긴급']]
       .filter(([id]) => id === 'money' || sectionsAll.some(x => groupOf(x) === id));
     if (sectionsAll.some(x => groupOf(x) === 'etc')) SUBS.push(['etc', '📌', '기타']);
@@ -1184,6 +1194,7 @@ export class App {
         h('button', { class: 'btn sm', type: 'button', onclick: () => this.fetchRate(true) }, icon('refresh'), '오늘 환율 받기'),
         gLink, nLink)));
     if (cur === 'money') this.fetchRate(false);
+    if (cur === 'mj') this.mjTasks(v);
 
     const sections = sectionsAll;
     sections.forEach((sec, i) => {
@@ -1361,6 +1372,25 @@ export class App {
     if (!items.length) v.append(h('div', { class: 'card empty' }, '항목이 없습니다'));
     if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editCheck(this, null) }, icon('plus'), '항목 추가'));
     v.append(h('div', { class: 'list-end' }));
+  }
+
+  // 정보 → 마운자로: 진행 상황 + 단계별 할 일
+  mjTasks(v) {
+    const items = mjItems(this.data).slice().sort((a, b) => String(a.date || '9').localeCompare(String(b.date || '9')));
+    if (!items.length) return;
+    const today = chinaToday();
+    const done = items.filter(c => c.done).length;
+    const next = items.find(c => !c.done);
+    const nd = next && next.date ? dayDiff(today, next.date) : null;
+    v.append(h('div', { class: 'card mj-head' },
+      h('div', { class: 'mj-head-top' },
+        h('b', null, '💉 마운자로 진행 상황'),
+        h('span', { class: 'muted' }, `${done}/${items.length} 완료`)),
+      h('div', { class: 'progress' }, h('div', { class: 'bar' }, h('i', { style: { width: `${Math.round(done / items.length * 100)}%` } }))),
+      next ? h('div', { class: 'mj-next' }, '다음: ', h('b', null, next.title.replace(/^마운자로[:·]?\s*/, '')),
+        next.date ? ` · ${mdLabel(next.date)}${nd > 0 ? ` (D-${nd})` : nd === 0 ? ' (오늘)' : ' (지남)'}` : '',
+        next.who ? ` · ${next.who}` : '') : h('div', { class: 'mj-next' }, '모두 끝! 🎉')));
+    v.append(h('div', { class: 'card check-list' }, items.map(c => this.checkRow(c, today))));
   }
 
   checkRow(c, today) {
