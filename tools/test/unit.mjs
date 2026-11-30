@@ -254,12 +254,37 @@ await t('앞에 직접 적은 시간이 있으면 늦추지 않고 기다림, �
   assert.equal(tl.a.end, 14 * 60 + 50);
   assert.equal(tl.a.endGuess, false);
 });
-await t('「18–19시」「18시」「18:00~19:00」 글은 그 시각부터로 봄', () => {
-  for (const time of ['18–19시', '18시', '18:00~19:00']) {
+await t('「18–19시」「18시」 글은 그 시각부터로 봄', () => {
+  for (const time of ['18–19시', '18시']) {
     const tl = S.timeline([{ id: 'h', cat: 'hotel', time: '15:00' }, { id: 'a', cat: 'sight', time, move: { text: '도보 10분' } }]);
     assert.equal(tl.a.start, 18 * 60, time);
     assert.equal(tl.a.label, time);
+    assert.equal(tl.a.labelAfter, false);
   }
+});
+await t('시간 칸 읽기: "11:00 오픈" · "17:45~19:15" · "15:00쯤" · "08:00–08:30"', () => {
+  assert.deepEqual(S.parseTime('11:00 오픈'), { min: 660, end: null, label: '오픈', approx: false });
+  assert.deepEqual(S.parseTime('17:45~19:15'), { min: 1065, end: 1155, label: '', approx: false });
+  assert.deepEqual(S.parseTime('15:00쯤'), { min: 900, end: null, label: '', approx: true });
+  assert.deepEqual(S.parseTime('15:10쯤~'), { min: 910, end: null, label: '', approx: true });
+  assert.deepEqual(S.parseTime('08:00–08:30'), { min: 480, end: 510, label: '', approx: false });
+  assert.deepEqual(S.parseTime('20:00 또는 20:30 배'), { min: 1200, end: null, label: '또는 20:30 배', approx: false });
+  assert.deepEqual(S.parseTime('점심'), { min: null, end: null, label: '점심', approx: false });
+  const tl = S.timeline([
+    { id: 'h', cat: 'hotel', time: '07:30' },
+    { id: 'a', cat: 'food', time: '08:30 아침', move: { text: '도보 10분' } },
+    { id: 'b', cat: 'shop', time: '17:45~19:15' },
+    { id: 'c', cat: 'cafe', time: '19:30쯤' },
+    { id: 'd', cat: 'food', time: '늦은 점심' },
+  ]);
+  assert.equal(tl.a.start, 510);
+  assert.equal(tl.a.label, '아침');
+  assert.equal(tl.a.labelAfter, true);
+  assert.equal(tl.b.end, 1155);
+  assert.equal(tl.b.planned, 90);
+  assert.equal(tl.c.startGuess, true); // 「쯤」은 짐작으로 표시
+  assert.equal(tl.c.planned, null);
+  assert.ok(tl.d.start > tl.c.start); // 「늦은 점심」이 앞 시간보다 이르면 기다리지 않음
 });
 
 console.log(`\n${passed}개 통과${process.exitCode ? ' · 실패 있음' : ''}`);

@@ -182,8 +182,8 @@ async function main() {
   await A.waitFor(`document.querySelector('.dh-title').textContent === '조계지'`);
   await A.idle(1200);
   await A.shot('02-day3.png');
-  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 9);
-  log('Day3 탭 이동 (9곳)');
+  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 10);
+  log('Day3 탭 이동 (10곳)');
 
   // 다음 목적지 바 + 완료 체크
   assert.ok((await A.eval(`document.querySelector('.nb-name').textContent`)).startsWith('1.'));

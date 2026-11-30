@@ -539,10 +539,14 @@ export class App {
     //  숙소·역·공항은 시작 시각만, 「점심」처럼 글로 적은 시간은 앞에 그대로
     const when = [];
     if (t.start != null) {
-      if (t.label) when.push(h('span', { class: 'st-label' }, t.label));
-      const range = t.rec && t.end > t.start;
+      // 「점심」처럼 시각 없이 적은 글은 앞에, 「11:00 오픈」의 「오픈」처럼 시각 뒤 글은 뒤에
+      const lab = t.label ? h('span', { class: 'when-label' }, t.label) : null;
+      if (lab && !t.labelAfter) when.push(lab);
+      // 범위: 머무는 곳이거나, 「08:00–08:30」처럼 끝을 직접 적은 경우
+      const range = t.end > t.start && (t.rec || t.endFixed);
       const guess = t.startGuess || (range && t.endGuess);
       when.push(h('b', { class: `time ${t.startGuess ? 'guess' : ''}` }, `${range ? fmtKoRange(t.start, t.end) : fmtKo(t.start)}${guess ? '쯤' : ''}`));
+      if (lab && t.labelAfter) when.push(lab);
       if (t.rec && t.planned != null) when.push(h('span', null, fmtDur(t.planned)));
       else if (t.rec) when.push(h('span', null, `보통 ${fmtRange(t.rec)}`));
       if (t.tight) when.push(h('span', { class: 'tight', title: `보통 ${fmtRange(t.rec)}` }, '빠듯'));

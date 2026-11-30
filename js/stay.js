@@ -12,7 +12,7 @@ export const STAYS = [
   { match: /滨江大道/, min: 30, max: 60, tip: '와이탄 건너편 강변 산책로' }, // 출처 없음 — 짐작
   { match: /南京路步行街/, min: 60, max: 120, tip: '네온 켜지는 저녁이 볼만함' },
   { match: /黄浦江/, min: 45, max: 60, tip: '승선 대기 20~30분은 따로' },
-  { match: /^豫园$/, min: 90, max: 150, tip: '월요일 휴관 · 오후 늦게는 입장 마감 확인' },
+  { match: /^豫园$/, day: true, min: 90, max: 150, tip: '월요일 휴관 · 오후 늦게는 입장 마감 확인' },
   { match: /朵云书院/, min: 60, max: 120, tip: '위챗 사전 예약 · 창가 자리는 음료 주문' },
   { match: /上海中心/, min: 120, max: 180, tip: '118층 전망대 기준 · 52층 서점은 따로 예약' },
   { match: /田子坊/, min: 60, max: 120, tip: '주말 낮(11~17시)은 매우 붐빔' },
@@ -30,8 +30,8 @@ export const STAYS = [
   { match: /灵隐寺|飞来峰/, min: 150, max: 240, tip: '표 2장(비래봉 입장 + 영은사 향화권) · 일찍 도착' },
   { match: /六和塔/, min: 60, max: 120, tip: '서호 남쪽 — 택시로 20~30분' },
   { match: /河坊街/, min: 60, max: 120, tip: '등불 켜지는 저녁이 분위기 좋음' },
-  { match: /拙政园/, min: 120, max: 180, tip: '개장 직후 입장 — 10시 이후 단체객' },
-  { match: /留园/, min: 90, max: 120, tip: '졸정원과 같은 날이면 체력 안배' },
+  { match: /拙政园/, day: true, min: 120, max: 180, tip: '개장 직후 입장 — 10시 이후 단체객' },
+  { match: /留园/, day: true, min: 90, max: 120, tip: '졸정원과 같은 날이면 체력 안배' },
   { match: /平江路/, min: 90, max: 150, tip: '오후~저녁 추천' },
   { match: /山塘/, min: 60, max: 120, tip: '해 진 뒤 등불 야경·유람선' },
   { match: /东方之门/, min: 30, max: 60, tip: '진지후(金鸡湖) 호숫가에서 야경 사진' },
@@ -60,7 +60,8 @@ export function recStay(stop) {
   const n = Number(stop.stay);
   if (n > 0) return { min: n, max: n, tip: '', own: true };
   const zh = String(stop.zh || '').trim();
-  const hit = zh && STAYS.find(x => x.match.test(zh));
+  // 야경(night) 으로 넣은 곳은 낮 관람 기준 값(day)을 쓰지 않음 — 예: 「예원 야경」은 정원 입장이 아니라 바깥 산책
+  const hit = zh && STAYS.find(x => x.match.test(zh) && !(x.day && stop.cat === 'night'));
   if (hit) return hit;
   return CAT_STAY[stop.cat] || null;
 }
@@ -69,6 +70,21 @@ export function recStay(stop) {
 export function toMin(t) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
   return m ? +m[1] * 60 + +m[2] : null;
+}
+
+// 시간 칸 읽기: "11:00 오픈" → 11:00 + 「오픈」, "17:45~19:15" → 17:45–19:15, "15:00쯤" → 짐작 표시
+//  앞에 시각이 없으면 (점심, 18–19시 …) min = null, 글은 label 로
+export function parseTime(t) {
+  const s = String(t || '').trim();
+  const m = /^(\d{1,2}):(\d{2})\s*(.*)$/.exec(s);
+  if (!m) return { min: null, end: null, label: s, approx: false };
+  let rest = m[3];
+  let end = null;
+  const e = /^[~–-]\s*(\d{1,2}):(\d{2})\s*(.*)$/.exec(rest);
+  if (e) { end = +e[1] * 60 + +e[2]; rest = e[3]; }
+  const approx = /쯤/.test(rest);
+  rest = rest.replace(/^쯤/, '').replace(/^[~–\-\s]+/, '').trim();
+  return { min: +m[1] * 60 + +m[2], end, label: rest, approx };
 }
 
 export function fmtClock(min) {
@@ -134,7 +150,7 @@ const MOVE_GUESS = { walk: 10, subway: 30, bus: 30, taxi: 20, train: 60, flight:
 
 // 시간을 「점심」처럼 글로 적은 경우: 그 시각보다 일찍 도착하면 그때까지 기다린다고 봄
 const SOFT = [
-  [/아침|조식/, 8 * 60], [/브런치/, 10 * 60 + 30], [/오전/, 10 * 60], [/점심|런치/, 12 * 60],
+  [/늦은\s*점심/, 13 * 60 + 30], [/아침|조식/, 8 * 60], [/브런치/, 10 * 60 + 30], [/오전/, 10 * 60], [/점심|런치/, 12 * 60],
   [/오후/, 14 * 60], [/저녁|디너|석식/, 18 * 60], [/야경|밤/, 19 * 60], [/야식/, 21 * 60 + 30],
 ];
 function softAnchor(label) {
@@ -152,11 +168,15 @@ const down5 = x => Math.floor(x / 5) * 5;
 
 // 짐작할 때 머무는 시간 (분): 권장 시간 중간값, 숙소·역·공항은 상황별
 function guessStay(s, i, live, rec) {
-  if (rec) return Math.round((rec.min + rec.max) / 2);
+  if (rec) return Math.round((rec.min + rec.max) / 2 / 5) * 5;
   const last = i === live.length - 1;
+  const nx = live[i + 1];
   if (s.cat === 'hotel') return i === 0 || last ? 0 : 30; // 중간에 들르면 체크인·짐 맡기기
   if (s.cat === 'airport') return i === 0 ? 60 : 0; // 도착: 입국심사·짐 찾기
-  if (s.cat === 'station') return i === 0 || last ? 0 : 15; // 내려서 나가기 / 타러 들어가기
+  if (s.cat === 'station') {
+    if (nx && nx.move && nx.move.mode === 'train') return 45; // 여기서 고속철 탐: 출발 45분 전 도착
+    return last ? 0 : 15; // 내려서 나가기
+  }
   if (s.cat === 'transit') return 0;
   return 30;
 }
@@ -169,19 +189,36 @@ function guessStay(s, i, live, rec) {
 export function timeline(stops) {
   const out = {};
   const live = stops.filter(s => !s.skip);
-  const rows = live.map(s => ({ s, fixed: toMin(s.time), label: toMin(s.time) == null ? String(s.time || '').trim() : '', rec: recStay(s) }));
+  const rows = live.map(s => {
+    const p = parseTime(s.time);
+    let rec = recStay(s);
+    // 「아침」「간식」 식사는 가볍게 (일반 식사 1~1.5시간 대신 30~45분)
+    if (s.cat === 'food' && !(rec && rec.own) && /아침|조식|간식/.test(`${p.label} ${s.name || ''}`)) rec = { min: 30, max: 45, tip: (rec && rec.tip) || '' };
+    return { s, fixed: p.min, fixedEnd: p.end, label: p.label, labelAfter: p.min != null, approx: p.approx, rec };
+  });
   const mv = rows.map((r, i) => (i ? moveMin(r.s, rows[i - 1].s) ?? MOVE_GUESS[(r.s.move && r.s.move.mode) || ''] ?? 20 : 0));
 
   // 1) 앞에서부터 시작 시간
   let cursor = null;
   let lastHard = -1; // 마지막으로 시간이 정해진(직접 적은) 장소
+  let anchored = false; // 그 앞에 「점심」 같은 글 시간이 있었는지
   rows.forEach((r, i) => {
     if (r.fixed != null) {
       r.start = r.fixed;
       r.startGuess = false;
+      // 첫 정해진 시간 앞이 모두 짐작이면 (예: 숙소 출발 시간 없음) 거기서 거꾸로 계산
+      if (lastHard < 0 && !anchored) {
+        let t = r.start;
+        for (let k = i - 1; k >= 0; k--) {
+          rows[k].end = down5(t - mv[k + 1]);
+          rows[k].start = rows[k].end - guessStay(rows[k].s, k, live, rows[k].rec);
+          t = rows[k].start;
+        }
+      }
       lastHard = i;
     } else {
       const anchor = softAnchor(r.label) ?? (r.s.cat === 'night' ? 17 * 60 + 30 : null);
+      if (anchor != null) anchored = true;
       let start = cursor == null ? (anchor ?? DAY_START) : up5(cursor + mv[i]);
       if (anchor != null && start < anchor) {
         const wait = anchor - start;
@@ -192,7 +229,7 @@ export function timeline(stops) {
       r.start = start;
       r.startGuess = true;
     }
-    r.end = r.start + guessStay(r.s, i, live, r.rec);
+    r.end = r.fixedEnd != null && r.fixedEnd > r.start ? r.fixedEnd : r.start + guessStay(r.s, i, live, r.rec);
     cursor = r.end;
   });
 
@@ -200,15 +237,18 @@ export function timeline(stops) {
   rows.forEach((r, i) => {
     const nx = rows[i + 1];
     r.endGuess = true;
-    if (nx && nx.fixed != null && nx.fixed > r.start) {
+    if (r.fixedEnd != null && r.fixedEnd > r.start) {
+      r.endGuess = false; // "17:45~19:15" 처럼 끝을 적은 경우
+    } else if (nx && nx.fixed != null && nx.fixed > r.start) {
       r.end = Math.max(r.start, mv[i + 1] ? down5(nx.fixed - mv[i + 1]) : nx.fixed);
       r.endGuess = false;
     }
-    const planned = !r.startGuess && !r.endGuess ? r.end - r.start : null;
+    const planned = !r.startGuess && !r.endGuess && !r.approx ? r.end - r.start : null;
     out[r.s.id] = {
       start: r.start, end: r.end, planned, rec: r.rec,
-      tight: !!(r.rec && planned != null && planned < r.rec.min - 10),
-      startGuess: r.startGuess, endGuess: r.endGuess, label: r.label,
+      // 「17:40~18:10」처럼 끝까지 직접 정한 곳은 일부러 짧게 잡은 것이라 표시하지 않음
+      tight: !!(r.rec && planned != null && r.fixedEnd == null && planned < r.rec.min - 10),
+      startGuess: r.startGuess || r.approx, endGuess: r.endGuess, label: r.label, labelAfter: r.labelAfter, endFixed: r.fixedEnd != null,
     };
   });
   return out;
