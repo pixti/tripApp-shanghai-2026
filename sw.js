@@ -7,6 +7,10 @@ const MAX_TILES = 6000;
 const PHOTOS = 'photos-v1';
 const PHOTO_FILES = ["photos/kpgsh.jpg","photos/lujiazuistn.jpg","photos/bailianzx.jpg","photos/joycity.jpg","photos/haidilao.jpg","photos/nanxiang.jpg","photos/hefang.jpg","photos/bund.jpg","photos/cruise.jpg","photos/gateeast.jpg","photos/hongqiao.jpg","photos/hzeast.jpg","photos/hzkpg.jpg","photos/lingyin.jpg","photos/liuhe.jpg","photos/liuyuan.jpg","photos/museum.jpg","photos/nanjingrd.jpg","photos/pearl.jpg","photos/peoplesq.jpg","photos/pingjiang.jpg","photos/pvg.jpg","photos/roastery.jpg","photos/shantang.jpg","photos/shstation.jpg","photos/shtower.jpg","photos/sihang.jpg","photos/szstation.jpg","photos/tianzifang.jpg","photos/westlake.jpg","photos/wukang.jpg","photos/yuyuan.jpg","photos/zhuozheng.jpg"];
 
+// 글꼴: 사진처럼 앱 버전과 따로 한 번만 저장. 글꼴 파일을 바꾸면 FONTS 이름의 숫자를 올리기
+const FONTS = 'fonts-v1';
+const FONT_FILES = ['vendor/pretendard/PretendardVariable.subset.woff2'];
+
 const ASSETS = [
   './',
   'index.html',
@@ -43,13 +47,17 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))));
+  e.waitUntil(Promise.all([
+    caches.open(SHELL).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))),
+    // 글꼴은 없을 때만 받기 (실패해도 설치는 계속 — 시스템 글꼴로 보임)
+    caches.open(FONTS).then(c => Promise.all(FONT_FILES.map(async u => { if (!(await c.match(u))) await c.add(u).catch(() => {}); }))),
+  ]));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) {
-      if ((k.startsWith('shell-') && k !== SHELL) || (k.startsWith('photos-') && k !== PHOTOS)) await caches.delete(k);
+      if ((k.startsWith('shell-') && k !== SHELL) || (k.startsWith('photos-') && k !== PHOTOS) || (k.startsWith('fonts-') && k !== FONTS)) await caches.delete(k);
     }
     await self.clients.claim();
     // 사진은 없는 것만 받기 (실패해도 괜찮음 — 화면에서 볼 때 다시 받음)
@@ -111,6 +119,10 @@ self.addEventListener('fetch', e => {
       if (res.ok) (await caches.open(SHELL)).put('data/trip.enc.json', res.clone());
       return res;
     }).catch(() => caches.match('data/trip.enc.json')));
+    return;
+  }
+  if (url.pathname.includes('/vendor/pretendard/')) {
+    e.respondWith(caches.open(FONTS).then(async c => (await c.match(req, { ignoreSearch: true })) || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; })));
     return;
   }
   if (url.pathname.includes('/photos/')) {

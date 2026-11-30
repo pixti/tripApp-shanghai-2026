@@ -1,11 +1,21 @@
+/* ── 글꼴 ──────────────────────────────────── */
+/* Pretendard (KS X 1001 한글 2350자 + 라틴·기호만 담은 파일, vendor/pretendard/README.txt) — 없는 글자는 시스템 글꼴 */
+@font-face {
+  font-family: "TripSans";
+  src: url("../vendor/pretendard/PretendardVariable.subset.woff2") format("woff2-variations"), url("../vendor/pretendard/PretendardVariable.subset.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── 디자인 토큰 ─────────────────────────────── */
 :root {
   --bg: #f2f4f6;
   --card: #fff;
   --text: #191f28;
   --text2: #333d4b;
-  --sub: #6b7684;
-  --faint: #8b95a1;
+  --sub: #5c6773;
+  --faint: #7f8a96;
   --line: #e5e8eb;
   --line2: #d1d6db;
   --chip: #f2f4f6;
@@ -28,7 +38,7 @@
   --shadow-3: 0 10px 30px rgba(0, 23, 51, .14);
   --nav-h: 62px;
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+  --font: "TripSans", "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
   --zh-font: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
 }
 
@@ -41,6 +51,8 @@ body {
   color: var(--text);
   font: 15px/1.5 var(--font);
   letter-spacing: -.01em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: contain;
@@ -50,7 +62,7 @@ body.no-scroll { overflow: hidden; }
 a { color: var(--blue-d); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
-[lang="zh-CN"], .zh-text { font-family: var(--zh-font); }
+[lang="zh-CN"], .zh-text { font-family: var(--zh-font); word-break: normal; }
 .muted { color: var(--sub); }
 .small { font-size: 12px; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -148,7 +160,7 @@ button { -webkit-tap-highlight-color: transparent; }
   padding: 6px 12px 7px; text-align: left; max-width: 160px; transition: background-color .15s;
 }
 .day-tab b { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 4px; line-height: 1.35; }
-.day-tab small { font-size: 11px; line-height: 1.35; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.day-tab small { font-size: 11.5px; line-height: 1.35; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .day-tab .dt-date { font-weight: 700; }
 .day-tab.active { background: var(--dark); color: #fff; }
 .day-tab.active small { color: #c9cdd2; }
@@ -165,11 +177,11 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .main-tab {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  border: 0; background: none; color: var(--faint); padding: 0; min-width: 0;
+  border: 0; background: none; color: var(--sub); padding: 0; min-width: 0;
 }
 .mt-icon { position: relative; display: flex; align-items: center; justify-content: center; width: 52px; height: 30px; border-radius: 15px; transition: background-color .2s, color .2s; }
 .mt-icon .ic { width: 23px; height: 23px; }
-.mt-label { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.mt-label { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .main-tab.active { color: var(--text); }
 .main-tab.active .mt-icon { background: var(--blue-l); color: var(--blue); }
 .main-tab:active .mt-icon { background: var(--chip); }
@@ -251,7 +263,7 @@ details.note-box > summary::marker { color: var(--faint); }
 .map-btn.on { background: var(--blue); color: #fff; box-shadow: var(--shadow-2); }
 .map-foot { display: flex; align-items: center; gap: 10px; padding: 10px 12px 12px 16px; }
 .map-foot .btn { flex: none; white-space: nowrap; }
-.map-note { flex: 1; min-width: 0; margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
+.map-note { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 1.45; color: var(--sub); }
 .fs-close { display: none; }
 .map-card.fs { position: fixed; inset: 0; z-index: 900; border-radius: 0; display: flex; flex-direction: column; }
 .map-card.fs .map-box { flex: 1; }
@@ -379,7 +391,7 @@ details.note-box > summary::marker { color: var(--faint); }
 .mv-steps { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
 .mv-step { font-family: var(--zh-font); font-size: 13px; color: var(--text2); font-weight: 500; }
 .mv-step b { color: var(--blue-d); margin-right: 2px; }
-.mv-src { font-size: 11.5px; color: var(--faint); margin-top: 3px; font-weight: 500; }
+.mv-src { font-size: 12px; color: var(--sub); margin-top: 3px; font-weight: 500; }
 .route-btn { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 800; color: var(--blue-d); text-decoration: none; background: #fff; border: 0; padding: 6px 8px 6px 11px; border-radius: 999px; box-shadow: var(--shadow-2); cursor: pointer; }
 .route-btn .ic { width: 14px; height: 14px; }
 .train-btn { color: var(--amber-d); padding: 6px 11px 6px 9px; gap: 4px; }
@@ -387,7 +399,7 @@ details.note-box > summary::marker { color: var(--faint); }
 /* 장소 사진 */
 .photo { margin: 12px 0 0 48px; }
 .photo img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: var(--chip); cursor: zoom-in; }
-.photo figcaption { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo figcaption { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .photo figcaption .ic { width: 12px; height: 12px; }
 .photo figcaption a { color: inherit; overflow: hidden; text-overflow: ellipsis; }
 .site-photo { margin: 0; }
@@ -421,8 +433,8 @@ details.note-box > summary::marker { color: var(--faint); }
 .rt-zh .zh-text { font-size: 16px; font-weight: 600; }
 .info, .tmi-body, .rt, .note-box, .si-desc, .steps { line-height: 1.65; }
 
-.zh-chip { display: inline-flex; align-items: stretch; vertical-align: baseline; margin: 1px 2px; border-radius: 8px; background: var(--blue-l); overflow: hidden; }
-.zh-chip-text { border: 0; background: none; padding: 1px 7px; font-family: var(--zh-font); font-weight: 700; font-size: 14.5px; color: var(--blue-d); cursor: pointer; }
+.zh-chip { display: inline-flex; align-items: stretch; vertical-align: baseline; margin: 0 2px; line-height: 1.4; border-radius: 8px; background: var(--blue-l); overflow: hidden; }
+.zh-chip-text { border: 0; background: none; padding: 0 6px; font-family: var(--zh-font); font-weight: 700; font-size: 14.5px; color: var(--blue-d); cursor: pointer; }
 .zh-chip-big { border: 0; border-left: 1px solid #cfe2fb; background: none; padding: 0 6px; font-size: 12px; color: var(--sub); cursor: pointer; }
 .zh-chip-mean { align-self: center; padding: 0 6px 0 0; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
 .zh-chip.has-mean .zh-chip-text { padding-right: 4px; }
@@ -475,7 +487,7 @@ details.info-sec[open] > summary { margin-bottom: 8px; }
 .pill.need-check { background: var(--blue-l); color: var(--blue-d); font-weight: 800; }
 .pill.need-opt, .pill.need-site { background: var(--chip); color: var(--sub); font-weight: 700; }
 .bk-line { display: flex; gap: 8px; font-size: 13.5px; color: var(--text2); margin-top: 6px; }
-.bk-k { flex: none; width: 40px; color: var(--faint); font-size: 12.5px; font-weight: 700; padding-top: 1px; }
+.bk-k { flex: none; width: 40px; color: var(--sub); font-size: 12.5px; font-weight: 700; padding-top: 1px; }
 .bk-note { margin-top: 6px; font-size: 13px; color: var(--text2); }
 .bk-note summary { cursor: pointer; color: var(--blue-d); font-weight: 700; font-size: 12.5px; }
 .bk-note .rt-ul { padding-left: 16px; margin: 4px 0; }
