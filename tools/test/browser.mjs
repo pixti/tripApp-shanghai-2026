@@ -275,11 +275,11 @@ async function main() {
   await A.clickText('.tab', '할 일');
   await A.waitFor(`!!document.querySelector('.check-who')`);
   const jh = await A.eval(`[...document.querySelectorAll('.check-title')].map(x => x.textContent).join('|')`);
-  assert.ok(jh.includes('호텔에 확인 메시지') && !jh.includes('졸정원'), '재형 필터');
+  assert.ok(jh.includes('호텔에 확인') && !jh.includes('졸정원'), '재형 필터');
   await A.clickText('.check-who .seg-btn', P2);
   await A.idle(300);
   const sj = await A.eval(`[...document.querySelectorAll('.check-title')].map(x => x.textContent).join('|')`);
-  assert.ok(!sj.includes('호텔에 확인 메시지') && sj.includes('알리페이'), '서준 필터');
+  assert.ok(!sj.includes('호텔에 확인') && sj.includes('알리페이'), '서준 필터');
   await A.shot('13c-check-sj.png');
   await A.clickText('.check-who .seg-btn', P1);
   log('할 일 체크리스트 사람별 보기 (둘 다 항목은 양쪽에)');
