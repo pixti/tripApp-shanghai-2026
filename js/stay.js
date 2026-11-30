@@ -1,6 +1,6 @@
 // 장소별 머무는 시간: 권장 시간(조사값) + 일정표 시간으로 계산한 실제 배정 시간
 //  권장 시간 우선순위: 일정 데이터의 stop.stay(분) → 아래 표(중국어 이름으로 찾기) → 종류별 기본값
-//  숙소·역·공항은 머무는 곳이 아니라서 표시하지 않음
+//  숙소·역·공항은 머무는 곳이 아니라서 권장 시간은 없음 (시각 짐작에는 쓰임)
 
 // 조사값 (분, 2026-12 조사). 출처: 携程「建议游玩」을 기본으로 다른 안내와 맞춰 봄 — 보통 걸음 기준
 //  match 는 장소 중국어 이름(zh)에 맞추는 패턴 (photos.js 와 같은 방식, 위에서부터 먼저 맞는 것)
@@ -74,6 +74,21 @@ export function fmtClock(min) {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+// 분 → "오전 9:30" / "오후 12:10" / "오후 1:25"
+const half = min => (((Math.round(min) % 1440) + 1440) % 1440 < 720 ? '오전' : '오후');
+function clock12(min) {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60) % 12 || 12;
+  return `${hh}:${String(m % 60).padStart(2, '0')}`;
+}
+export function fmtKo(min) {
+  return `${half(min)} ${clock12(min)}`;
+}
+// "오후 12:10–1:25" (오전·오후가 같으면 뒤쪽은 생략) / "오전 11:30–오후 12:40"
+export function fmtKoRange(a, b) {
+  return half(a) === half(b) ? `${fmtKo(a)}–${clock12(b)}` : `${fmtKo(a)}–${fmtKo(b)}`;
+}
+
 // 90 → "1시간 30분", 120 → "2시간", 45 → "45분"
 export function fmtDur(min) {
   const m = Math.round(min);
@@ -92,7 +107,7 @@ export function fmtRange(r) {
   return `${h(r.min)}~${h(r.max)}시간`;
 }
 
-// 이동 시간(분): 고덕 경로 → 이동 메모의 "약 70분", "1시간 30분", "15분"
+// 이동 시간(분): 고덕 경로 → 이동 메모의 "약 70분", "1시간 30분", "15분" → (도보) "0.8km", "594m"
 export function moveMin(stop, prev) {
   if (!stop) return null;
   const r = stop.route;
@@ -102,29 +117,93 @@ export function moveMin(stop, prev) {
   const hm = /(\d+)\s*시간(?:\s*(\d+)\s*분)?/.exec(t);
   if (hm) return +hm[1] * 60 + (hm[2] ? +hm[2] : 0);
   const mm = /(\d+)\s*분/.exec(t);
-  return mm ? +mm[1] : null;
+  if (mm) return +mm[1];
+  if (stop.move.mode === 'walk') {
+    const km = /([\d.]+)\s*km/i.exec(t);
+    if (km) return Math.max(1, Math.round(parseFloat(km[1]) * 15)); // 걸음 1km ≈ 15분
+    const m = /(\d+)\s*m\b/.exec(t);
+    if (m) return Math.max(1, Math.round(+m[1] / 67));
+  }
+  return null;
 }
 
-// 하루 일정의 장소별 시간표: { [id]: { start, end, planned, rec, tight, endGuess } }
-//  end: 다음 장소 시작 − 이동 시간. 다음 장소 시간이 없으면 권장 시간(중간값)으로 짐작 (endGuess)
+// 이동 시간을 모를 때 수단별 짐작 (분)
+const MOVE_GUESS = { walk: 10, subway: 30, bus: 30, taxi: 20, train: 60, flight: 120 };
+
+// 시간을 「점심」처럼 글로 적은 경우: 그 시각보다 일찍 도착하면 그때까지 기다린다고 봄
+const SOFT = [
+  [/아침|조식/, 8 * 60], [/브런치/, 10 * 60 + 30], [/오전/, 10 * 60], [/점심|런치/, 12 * 60],
+  [/오후/, 14 * 60], [/저녁|디너|석식/, 18 * 60], [/야경|밤/, 19 * 60], [/야식/, 21 * 60 + 30],
+];
+function softAnchor(label) {
+  const hit = label && SOFT.find(([re]) => re.test(label));
+  return hit ? hit[1] : null;
+}
+
+const DAY_START = 9 * 60 + 30; // 첫 장소 시간이 없으면 오전 9:30 출발로 봄
+const up5 = x => Math.ceil(x / 5) * 5;
+const down5 = x => Math.floor(x / 5) * 5;
+
+// 짐작할 때 머무는 시간 (분): 권장 시간 중간값, 숙소·역·공항은 상황별
+function guessStay(s, i, live, rec) {
+  if (rec) return Math.round((rec.min + rec.max) / 2);
+  const last = i === live.length - 1;
+  if (s.cat === 'hotel') return i === 0 || last ? 0 : 30; // 중간에 들르면 체크인·짐 맡기기
+  if (s.cat === 'airport') return i === 0 ? 60 : 0; // 도착: 입국심사·짐 찾기
+  if (s.cat === 'station') return i === 0 || last ? 0 : 15; // 내려서 나가기 / 타러 들어가기
+  if (s.cat === 'transit') return 0;
+  return 30;
+}
+
+// 하루 일정의 장소별 시간표
+//  { [id]: { start, end, planned, rec, tight, startGuess, endGuess, label } }
+//  - 시간(HH:MM)을 적은 곳은 그대로, 안 적은 곳은 앞 장소 끝 + 이동 시간으로 짐작 (startGuess)
+//  - 끝: 다음 장소 시간이 정해져 있으면 그 시간 − 이동 시간, 아니면 머무는 시간으로 짐작 (endGuess)
+//  - 「점심」 같은 글은 그 시각까지 기다림. 그 앞이 모두 짐작이면 앞 장소들을 늦춰서 맞춤
 export function timeline(stops) {
   const out = {};
   const live = stops.filter(s => !s.skip);
-  live.forEach((s, i) => {
-    const start = toMin(s.time);
-    const rec = recStay(s);
-    const nx = live[i + 1];
-    let end = null, endGuess = false;
-    if (start != null && nx) {
-      const ns = toMin(nx.time);
-      const mv = moveMin(nx, s);
-      // 이동 시간을 빼면 12:27 처럼 되니 5분 단위로 내림 (일정은 보통 5분 단위로 짬)
-      if (ns != null && ns > start) end = Math.max(start, mv ? Math.floor((ns - mv) / 5) * 5 : ns);
+  const rows = live.map(s => ({ s, fixed: toMin(s.time), label: toMin(s.time) == null ? String(s.time || '').trim() : '', rec: recStay(s) }));
+  const mv = rows.map((r, i) => (i ? moveMin(r.s, rows[i - 1].s) ?? MOVE_GUESS[(r.s.move && r.s.move.mode) || ''] ?? 20 : 0));
+
+  // 1) 앞에서부터 시작 시간
+  let cursor = null;
+  let lastHard = -1; // 마지막으로 시간이 정해진(직접 적은) 장소
+  rows.forEach((r, i) => {
+    if (r.fixed != null) {
+      r.start = r.fixed;
+      r.startGuess = false;
+      lastHard = i;
+    } else {
+      const anchor = softAnchor(r.label) ?? (r.s.cat === 'night' ? 17 * 60 + 30 : null);
+      let start = cursor == null ? (anchor ?? DAY_START) : up5(cursor + mv[i]);
+      if (anchor != null && start < anchor) {
+        const wait = anchor - start;
+        // 그 앞이 모두 짐작이면 (예: 숙소 출발 시간 없음) 앞 장소들을 늦춰서 기다림 없애기
+        if (lastHard < 0) for (let k = 0; k < i; k++) { rows[k].start += wait; rows[k].end += wait; }
+        start = anchor;
+      }
+      r.start = start;
+      r.startGuess = true;
     }
-    if (end == null && start != null && rec) { end = start + Math.round((rec.min + rec.max) / 2); endGuess = true; }
-    const planned = start != null && end != null && !endGuess ? end - start : null;
-    const tight = !!(rec && planned != null && planned < rec.min - 10);
-    out[s.id] = { start, end, planned, rec, tight, endGuess };
+    r.end = r.start + guessStay(r.s, i, live, r.rec);
+    cursor = r.end;
+  });
+
+  // 2) 끝 시간: 다음 장소 시간이 정해져 있으면 거기에 맞춤
+  rows.forEach((r, i) => {
+    const nx = rows[i + 1];
+    r.endGuess = true;
+    if (nx && nx.fixed != null && nx.fixed > r.start) {
+      r.end = Math.max(r.start, mv[i + 1] ? down5(nx.fixed - mv[i + 1]) : nx.fixed);
+      r.endGuess = false;
+    }
+    const planned = !r.startGuess && !r.endGuess ? r.end - r.start : null;
+    out[r.s.id] = {
+      start: r.start, end: r.end, planned, rec: r.rec,
+      tight: !!(r.rec && planned != null && planned < r.rec.min - 10),
+      startGuess: r.startGuess, endGuess: r.endGuess, label: r.label,
+    };
   });
   return out;
 }

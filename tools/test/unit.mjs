@@ -217,5 +217,42 @@ await t('하루 시간표: 끝 = 다음 시작 − 이동(5분 내림), 빠듯 �
   assert.equal(tl.c.end, 13 * 60 + 120); // 핑장루 1.5~2.5시간 중간
   assert.equal(tl.h.rec, null);
 });
+await t('시각 글자: 오전 9:30 / 오후 12:10–1:25 / 오전 11:30–오후 12:40', () => {
+  assert.equal(S.fmtKo(9 * 60 + 30), '오전 9:30');
+  assert.equal(S.fmtKo(12 * 60 + 10), '오후 12:10');
+  assert.equal(S.fmtKo(5), '오전 12:05');
+  assert.equal(S.fmtKoRange(12 * 60 + 10, 13 * 60 + 25), '오후 12:10–1:25');
+  assert.equal(S.fmtKoRange(11 * 60 + 30, 12 * 60 + 40), '오전 11:30–오후 12:40');
+});
+await t('시간 안 적은 곳 짐작: 앞 끝 + 이동, 「점심」은 12시에 맞춰 앞 장소를 늦춤', () => {
+  const st = [
+    { id: 'h', cat: 'hotel' },
+    { id: 'a', cat: 'food', zh: '南翔馒头店', time: '점심', route: { from: 'h', min: 45 } },
+    { id: 'b', cat: 'sight', zh: '豫园', move: { mode: 'walk', text: '도보 약 8분 (594m)' } },
+    { id: 'c', cat: 'sight', zh: '外滩', move: { mode: 'walk', text: '도보 약 0.8km' } },
+    { id: 'd', cat: 'shop', move: { mode: 'subway', text: '2호선' } },
+  ];
+  const tl = S.timeline(st);
+  assert.equal(tl.a.start, 12 * 60);
+  assert.equal(tl.a.label, '점심');
+  assert.equal(tl.h.start, 12 * 60 - 45); // 숙소 출발을 점심에 맞춰 늦춤
+  assert.equal(tl.a.end, 12 * 60 + 75); // 남상만두 1~1.5시간 중간
+  assert.equal(tl.b.start, 13 * 60 + 25); // 13:15 + 도보 8분 → 5분 올림
+  assert.equal(tl.c.start, tl.b.end + 15); // 0.8km ≈ 12분 → 5분 올림
+  assert.equal(tl.d.start, tl.c.end + 30); // 이동 시간 모르는 지하철 30분
+  assert.ok(tl.b.startGuess && tl.b.endGuess);
+  assert.equal(tl.b.planned, null);
+});
+await t('앞에 직접 적은 시간이 있으면 늦추지 않고 기다림, 직접 적은 다음 시간에 끝을 맞춤', () => {
+  const tl = S.timeline([
+    { id: 'h', cat: 'hotel', time: '09:00' },
+    { id: 'a', cat: 'food', time: '점심', move: { text: '택시 20분' } },
+    { id: 'b', cat: 'sight', time: '15:00', move: { text: '도보 10분' } },
+  ]);
+  assert.equal(tl.h.start, 9 * 60);
+  assert.equal(tl.a.start, 12 * 60);
+  assert.equal(tl.a.end, 14 * 60 + 50);
+  assert.equal(tl.a.endGuess, false);
+});
 
 console.log(`\n${passed}개 통과${process.exitCode ? ' · 실패 있음' : ''}`);

@@ -14,7 +14,7 @@ import { SITES, findSite, siteMapSvg } from './sites.js';
 import { PHOTOS, findPhoto, photoPath } from './photos.js';
 import { icon, MOVE_ICON } from './icons.js';
 import { checkNow as checkAppUpdate } from './update.js';
-import { timeline, fmtClock, fmtDur, fmtRange, ARRIVE_TIP } from './stay.js';
+import { timeline, fmtKo, fmtKoRange, fmtDur, fmtRange, ARRIVE_TIP } from './stay.js';
 
 const SYNC_TEXT = {
   idle: ['●', '대기', 's-idle'],
@@ -535,17 +535,19 @@ export class App {
     if (s.skip) badges.push(h('span', { class: 'badge skip' }, '건너뜀'));
     if (s.review) badges.push(h('span', { class: 'badge review' }, '검토 필요'));
 
-    // 시간 줄: 10:30–12:30 · 2시간 (숙소·역·공항은 시작 시간만)
+    // 시간 줄: 「오전 10:30–12:30 · 2시간」. 시간을 안 적은 곳은 앞 장소 + 이동 + 머무는 시간으로 짐작해 「쯤」
+    //  숙소·역·공항은 시작 시각만, 「점심」처럼 글로 적은 시간은 앞에 그대로
     const when = [];
     if (t.start != null) {
-      when.push(h('b', { class: 'time' }, t.rec && t.end != null && !t.endGuess ? `${fmtClock(t.start)}–${fmtClock(t.end)}` : fmtClock(t.start)));
+      if (t.label) when.push(h('span', { class: 'st-label' }, t.label));
+      const range = t.rec && t.end > t.start;
+      const guess = t.startGuess || (range && t.endGuess);
+      when.push(h('b', { class: `time ${t.startGuess ? 'guess' : ''}` }, `${range ? fmtKoRange(t.start, t.end) : fmtKo(t.start)}${guess ? '쯤' : ''}`));
       if (t.rec && t.planned != null) when.push(h('span', null, fmtDur(t.planned)));
-      else if (t.rec) when.push(h('span', null, `약 ${fmtRange(t.rec)}`));
+      else if (t.rec) when.push(h('span', null, `보통 ${fmtRange(t.rec)}`));
       if (t.tight) when.push(h('span', { class: 'tight', title: `보통 ${fmtRange(t.rec)}` }, '빠듯'));
-    } else {
-      // 시간을 'HH:MM' 이 아닌 글로 적은 경우 (예: 저녁) — 그대로 보여줌
-      if (s.time) when.push(h('b', { class: 'time' }, s.time));
-      if (t.rec) when.push(h('span', null, `약 ${fmtRange(t.rec)}`));
+    } else if (s.time) {
+      when.push(h('b', { class: 'time' }, s.time)); // 건너뛴 장소
     }
     const head = h('div', {
       class: 'stop-top',
@@ -680,13 +682,12 @@ export class App {
   // 장소 목록 위: 하루 시작–끝 · N곳 + [모두 펼치기]
   listTools(stops, tl) {
     const live = stops.filter(s => !s.skip);
-    const starts = live.map(s => tl[s.id] && tl[s.id].start).filter(x => x != null);
+    const first = live.length ? tl[live[0].id] : null;
     const last = live.length ? tl[live[live.length - 1].id] : null;
-    const endMin = last && (last.end != null ? last.end : last.start);
     const parts = [];
     const add = x => { if (parts.length) parts.push(' · '); parts.push(x); };
-    if (starts.length) add(h('b', null, `${fmtClock(starts[0])} 시작`));
-    if (starts.length && endMin != null) add(`${fmtClock(endMin)}${last.endGuess ? '쯤' : ''} 끝`);
+    if (first) add(h('b', null, `${fmtKo(first.start)}${first.startGuess ? '쯤' : ''} 시작`));
+    if (last && last.end > first.start) add(`${fmtKo(last.end)}${last.endGuess || last.startGuess ? '쯤' : ''} 끝`);
     add(`${live.length}곳`);
     const btn = h('button', {
       class: 'lt-all', type: 'button',
@@ -908,12 +909,13 @@ export class App {
     }
     const stops = track.stops;
     const n = stops.indexOf(next) + 1;
+    const nt = timeline(stops)[next.id];
     const lo = this.linkOpts();
     appendKids(bar, [
       h('button', { class: 'nb-text', type: 'button', onclick: () => this.onMarker(next.id) },
         h('span', { class: 'nb-num' }, String(n)),
         h('div', { class: 'nb-body' },
-          h('div', { class: 'nb-label' }, '다음 목적지', next.time ? ` · ${next.time}` : '', h('span', { class: 'nb-dist' })),
+          h('div', { class: 'nb-label' }, '다음 목적지', nt ? ` · ${fmtKo(nt.start)}${nt.startGuess ? '쯤' : ''}` : (next.time ? ` · ${next.time}` : ''), h('span', { class: 'nb-dist' })),
           h('div', { class: 'nb-name' }, h('span', { class: 'sr-only' }, `${n}. `), next.name),
           next.zh ? h('div', { class: 'nb-zh', lang: 'zh-CN' }, next.zh) : null)),
       next.zh ? h('button', { class: 'btn nb-btn nb-copy', type: 'button', 'aria-label': `${this.local.label} 복사`, title: `${this.local.label} 복사`, onclick: () => this.copyZh(next.zh) }, icon('copy'), h('span', null, '복사')) : null,

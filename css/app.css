@@ -329,6 +329,8 @@ details.note-box > summary::marker { color: var(--faint); }
 .stop:not(.open) .zh { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
 .st-when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 1px; }
 .st-when b { color: var(--blue-d); font-weight: 800; font-variant-numeric: tabular-nums; }
+.st-when b.guess { color: var(--blue); font-weight: 700; }
+.st-label { font-size: 11.5px; font-weight: 800; color: var(--blue-d); background: var(--blue-l); padding: 1px 6px; border-radius: 6px; }
 .stop.is-next .st-when b { color: var(--red); }
 .st-when .tight, .meta .rec.tight { background: var(--amber-l); color: var(--amber-d); }
 .st-when .tight { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }

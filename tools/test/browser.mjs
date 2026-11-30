@@ -342,7 +342,7 @@ async function main() {
   // B: 30초 폴링 대신 화면 복귀 이벤트로 새로고침
   await B.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
   await B.clickText('.tab', 'Day 3');
-  await B.waitFor(`document.querySelector('#stop-d3-06 .time') && document.querySelector('#stop-d3-06 .time').textContent.includes('15:30')`, 10000, 'B에 반영');
+  await B.waitFor(`document.querySelector('#stop-d3-06 .time') && document.querySelector('#stop-d3-06 .time').textContent.includes('오후 3:30')`, 10000, 'B에 반영');
   log('B 화면에 A의 수정이 반영됨');
 
   // 동시에 수정 (가짜 저장소 응답을 느리게 해서 충돌 유도)
