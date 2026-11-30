@@ -13,6 +13,7 @@ import { GUIDE_ASOF, TRAIN_STEPS, STATIONS, SECTIONS, findStation, photoUrl, STA
 import { SITES, findSite, siteMapSvg } from './sites.js';
 import { PHOTOS, findPhoto, photoPath } from './photos.js';
 import { icon, MOVE_ICON } from './icons.js';
+import { checkNow as checkAppUpdate } from './update.js';
 
 const SYNC_TEXT = {
   idle: ['●', '대기', 's-idle'],
@@ -1374,6 +1375,12 @@ export class App {
       h('p', { class: 'muted' }, '와이파이에서 미리 저장해 두면 인터넷이 끊겨도 지도가 보입니다 (장소 주변만, 수십 MB).'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); this.prefetchMap(); } }, icon('download'), '지도 미리 저장'), tileInfo),
 
+      h('label', { class: 'set-label' }, '앱 업데이트'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); checkAppUpdate(); } }, icon('refresh'), '업데이트 확인'),
+        h('span', { class: 'muted' }, `지금 버전 ${(s.cfg && s.cfg.build) || '-'}`)),
+      h('p', { class: 'muted small' }, '새 버전은 앱을 열거나 다시 볼 때 알아서 확인하고, 있으면 화면 아래에 [지금 업데이트]가 뜹니다. 바로 받고 싶으면 이 버튼을 누르세요. 일정 내용은 이와 상관없이 따로 자동 동기화됩니다.'),
+
       h('label', { class: 'set-label' }, '잠금'),
       h('button', {
         class: 'btn sm danger', type: 'button',
@@ -1384,7 +1391,6 @@ export class App {
           }
         },
       }, icon('lock'), '이 기기 잠그기'),
-      h('p', { class: 'muted small' }, `앱 빌드 ${(s.cfg && s.cfg.build) || '-'}`),
     );
     return body;
   }

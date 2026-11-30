@@ -2,38 +2,10 @@
 import { Store } from './store.js';
 import { App } from './ui.js';
 import { $, h, clear } from './util.js';
-import { toast } from './sheets.js';
+import { registerSW } from './update.js';
 
 const store = new Store();
 let app = null;
-
-function registerSW() {
-  if (!('serviceWorker' in navigator)) return;
-  if (store.cfg.sw === false) {
-    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
-    return;
-  }
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    const offer = w => toast('새 버전이 있습니다', { action: { label: '업데이트', fn: () => w.postMessage('skipWaiting') }, ms: 0 });
-    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      if (!w) return;
-      w.addEventListener('statechange', () => {
-        if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
-      });
-    });
-    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
-  }).catch(e => console.warn('SW', e));
-  // 처음 설치될 때는 새로고침하지 않음 (비밀번호 입력 중에 지워지지 않게) — 업데이트일 때만
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    location.reload();
-  });
-}
 
 // 잠금 화면 제목: index.html 의 application-name (없으면 설정의 제목)
 function appName() {
@@ -110,7 +82,7 @@ async function start() {
 }
 
 async function boot() {
-  registerSW();
+  registerSW({ disabled: store.cfg.sw === false });
   if (!window.L) {
     document.body.append(h('p', { style: { padding: '20px' } }, '지도 라이브러리를 불러오지 못했습니다. 새로고침하십시오.'));
   }

@@ -37,6 +37,7 @@ const ASSETS = [
   'js/sites.js',
   'js/photos.js',
   'js/icons.js',
+  'js/update.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
 ];
