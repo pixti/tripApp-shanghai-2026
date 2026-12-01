@@ -186,6 +186,8 @@ export const SITES = [
 
 export function findSite(stop) {
   if (!stop) return null;
+  // 정원 안을 걷는 곳에만: 「李百蟹(外滩·豫园店)」 같은 지점 이름이나 「예원 야경」(바깥 거리)에는 안 띄움
+  if (stop.cat && !['sight', 'etc'].includes(stop.cat)) return null;
   const text = `${stop.zh || ''} ${stop.name || ''}`;
   return SITES.find(s => s.match.test(text)) || null;
 }
