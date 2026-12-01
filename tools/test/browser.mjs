@@ -288,7 +288,7 @@ async function main() {
   await A.clickText('.tab', 'Day 5');
   await A.waitFor(`!!document.querySelector('#stop-d5-08')`, 5000, 'Day5 동방지문');
   assert.equal(await A.eval(`document.querySelectorAll('.badge.review').length`), 0, 'Day5 검토 필요 표시 남음');
-  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 12);
+  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 13); // 쑹허러우 추가
   await A.idle(1500);
   await A.shot('08-day5.png');
   await A.eval(`document.querySelector('#stop-d5-05').scrollIntoView({block:'start'})`);

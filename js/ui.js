@@ -946,7 +946,7 @@ export class App {
     const sec = id => SECTIONS.find(s => s.id === id);
     const SUBS = [
       ['train', '🚄', '기차 타는 법'], ['stations', '🚉', '역별 안내'], ['gardens', '🏯', '정원 지도'], ['metro', '🚇', '지하철'],
-      ['bus', '🚌', '버스·택시'], ['money', '💳', '결제·인터넷'], ['first', '😳', '처음이면'], ['words', '🀄', '표지판·회화'], ['sos', '🆘', '비상'],
+      ['bus', '🚌', '버스·택시'], ['money', '💳', '결제·인터넷'], ['food', '🍜', '디엔핑'], ['first', '😳', '처음이면'], ['words', '🀄', '표지판·회화'], ['sos', '🆘', '비상'],
     ];
     const cur = SUBS.some(s => s[0] === this.guideSub) ? this.guideSub : 'train';
     v.append(this.subTabs(SUBS, cur, id => { this.guideSub = id; this.render(); this.el.scroller.scrollTop = 0; }));
@@ -966,6 +966,7 @@ export class App {
     } else if (cur === 'metro') v.append(secCard('metro'));
     else if (cur === 'bus') v.append(secCard('bus'), secCard('taxi'), secCard('citybus'));
     else if (cur === 'money') v.append(secCard('pay-net'));
+    else if (cur === 'food') v.append(secCard('dianping'));
     else if (cur === 'first') v.append(secCard('surprise'), secCard('entry'));
     else if (cur === 'words') v.append(secCard('signs'), secCard('phrases'));
     else if (cur === 'sos') {
