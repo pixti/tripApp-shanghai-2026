@@ -36,6 +36,7 @@ export const PHOTOS = [
   { id: 'bailianzx', match: /百联ZX/, alt: "백련 ZX 안 애니메이트 매장", author: "Bechology", license: "CC BY-SA 4.0", src: "https://commons.wikimedia.org/wiki/File:Animate_Shanghai_Flagship_Store_20261021.jpg" },
   { id: 'lujiazuistn', match: /^陆家嘴\(地铁站\)/, alt: "루자쭈이역 9B 출구", author: "Kmchang28", license: "CC BY-SA 4.0", src: "https://commons.wikimedia.org/wiki/File:Exit_9B_of_Lujiazui_Station_in_Shanghai_2024.jpg" },
   { id: 'kpgsh', match: /^大韩民国临时政府旧址/, alt: "상하이 임시정부 청사 입구", author: "Ericmetro", license: "CC BY-SA 3.0", src: "https://commons.wikimedia.org/wiki/File:Entrance_wall_of_Provisional_Government_of_ROK_in_Shanghai.JPG" },
+  { id: 'jingan', match: /^静安寺$/, alt: "정안사 마당과 뒤쪽 고층 빌딩", author: "kallerna", license: "CC BY-SA 4.0", src: "https://commons.wikimedia.org/wiki/File:Jing%27an_Temple_Shanghai_6.jpg" },
 ];
 
 const NO_PHOTO_CAT = new Set(['hotel', 'transit']);

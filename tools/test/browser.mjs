@@ -325,11 +325,11 @@ async function main() {
   await unlock(B, P2);
   log('두 번째 기기(서준) 잠금 해제');
 
-  // A: 편집 모드 → Day3 우캉맨션 시간 수정
-  await A.clickText('.tab', 'Day 3');
+  // A: 편집 모드 → Day2 와이탄(낮) 시간 수정 (3일차는 개별 일정이라 같이 다니는 2일차로)
+  await A.clickText('.tab', 'Day 2');
   await A.click('.edit-toggle');
-  await A.waitFor(`!!document.querySelector('#stop-d3-06 .edit-row')`);
-  await A.clickText('#stop-d3-06 .edit-row .btn', '수정');
+  await A.waitFor(`!!document.querySelector('#stop-d2-05 .edit-row')`);
+  await A.clickText('#stop-d2-05 .edit-row .btn', '수정');
   await A.waitFor(`!!document.querySelector('.editor .inp')`);
   await A.waitFor(`document.querySelectorAll('.picker-map .leaflet-tile-loaded').length > 3`, 15000, '편집 지도 타일');
   await A.idle(1500);
@@ -337,12 +337,12 @@ async function main() {
   await A.eval(`(() => { const f = [...document.querySelectorAll('.editor .fld')].find(x => x.textContent.startsWith('시간')); const i = f.querySelector('input'); i.value = '15:30'; i.dispatchEvent(new Event('input')); return true; })()`);
   await A.clickText('.sheet-actions .btn', '저장');
   await A.waitFor(`(async () => (await (await fetch('/__gh/_state')).json()).puts.length === 1)()`, 10000, 'A 저장');
-  log('A가 우캉맨션 시간 15:30으로 수정 → 저장됨');
+  log('A가 와이탄(낮) 시간 15:30으로 수정 → 저장됨');
 
   // B: 30초 폴링 대신 화면 복귀 이벤트로 새로고침
   await B.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
-  await B.clickText('.tab', 'Day 3');
-  await B.waitFor(`document.querySelector('#stop-d3-06 .time') && document.querySelector('#stop-d3-06 .time').textContent.includes('오후 3:30')`, 10000, 'B에 반영');
+  await B.clickText('.tab', 'Day 2');
+  await B.waitFor(`document.querySelector('#stop-d2-05 .time') && document.querySelector('#stop-d2-05 .time').textContent.includes('오후 3:30')`, 10000, 'B에 반영');
   log('B 화면에 A의 수정이 반영됨');
 
   // 동시에 수정 (가짜 저장소 응답을 느리게 해서 충돌 유도)
@@ -351,16 +351,16 @@ async function main() {
   await B.waitFor(`!!document.querySelector('.check-box')`);
   await Promise.all([
     B.eval(`(() => { [...document.querySelectorAll('.bk-row')].find(r => r.textContent.includes('예원 입장권')).querySelector('.check-box').click(); return true; })()`),
-    A.eval(`(() => { document.querySelector('#stop-d3-07 .edit-row .btn[aria-label="위로"]').click(); return true; })()`),
+    A.eval(`(() => { document.querySelector('#stop-d2-06 .edit-row .btn[aria-label="위로"]').click(); return true; })()`),
   ]);
   await A.waitFor(`(async () => (await (await fetch('/__gh/_state')).json()).puts.length >= 3)()`, 25000, '두 저장 모두 끝');
   await fetch(`http://localhost:${PORT}/__gh/_delay?ms=0`, { method: 'POST' });
   await A.waitFor(`document.querySelector('.sync').className.includes('s-ok')`, 15000, 'A 동기화 완료');
   await B.waitFor(`document.querySelector('.sync').className.includes('s-ok')`, 15000, 'B 동기화 완료');
   const remote = await remoteData();
-  const d3 = remote.days.find(d => d.id === 'd3').tracks[0].stops;
-  assert.equal(d3.find(s => s.id === 'd3-06').time, '15:30', 'A의 첫 수정 유지');
-  assert.equal(d3[3].id, 'd3-07', 'A의 순서 변경 반영');
+  const d2 = remote.days.find(d => d.id === 'd2').tracks[0].stops;
+  assert.equal(d2.find(s => s.id === 'd2-05').time, '15:30', 'A의 첫 수정 유지');
+  assert.equal(d2[4].id, 'd2-06', 'A의 순서 변경 반영');
   assert.equal(remote.checklist.find(c => c.id === 'c-yuyuan').done, true, 'B의 체크 반영');
   assert.equal(remote.checklist.find(c => c.id === 'c-yuyuan').doneBy, P2);
   const st = await mockState();
@@ -370,7 +370,7 @@ async function main() {
   await A.send('Network.enable');
   await A.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await A.eval(`window.dispatchEvent(new Event('offline'))`);
-  await A.clickText('#stop-d3-09 .edit-row .btn', '수정');
+  await A.clickText('#stop-d2-08 .edit-row .btn', '수정');
   await A.waitFor(`!!document.querySelector('.editor .inp')`);
   await A.eval(`(() => { const f = [...document.querySelectorAll('.editor .fld')].find(x => x.textContent.startsWith('한 줄 설명')); const i = f.querySelector('input'); i.value = '오프라인에서 고친 설명'; return true; })()`);
   await A.clickText('.sheet-actions .btn', '저장');
@@ -380,7 +380,7 @@ async function main() {
   await A.eval(`window.dispatchEvent(new Event('online'))`);
   await A.waitFor(`(async () => (await (await fetch('/__gh/_state')).json()).puts.length >= 4)()`, 15000, '다시 연결 후 업로드');
   const remote2 = await remoteData();
-  assert.equal(remote2.days.find(d => d.id === 'd3').tracks[0].stops.find(s => s.id === 'd3-09').desc, '오프라인에서 고친 설명');
+  assert.equal(remote2.days.find(d => d.id === 'd2').tracks[0].stops.find(s => s.id === 'd2-08').desc, '오프라인에서 고친 설명');
   log('오프라인에서 고친 것 → 연결되자 자동 업로드');
 
   // 예약 오픈 알림 띠: 오늘 열리는 항목을 추가하면 날짜 탭 위에 뜸
@@ -401,24 +401,24 @@ async function main() {
   await A.click('.alert-x');
   await A.waitFor(`!document.querySelector('.alert-banner')`, 3000, '알림 닫기');
   log('예약 오픈일 알림 띠 표시 · 오늘 그만 보기');
-  await A.clickText('.tab', 'Day 3');
+  await A.clickText('.tab', 'Day 2');
 
   // 수동 업데이트 모드: B는 A의 수정을 버튼 누를 때만 받음
   await B.eval(`(() => { const p = JSON.parse(localStorage.getItem('tp.prefs') || '{}'); p.sync = 'manual'; localStorage.setItem('tp.prefs', JSON.stringify(p)); })()`);
   await B.send('Page.reload', {});
   await B.waitFor(`!!document.querySelector('.off-banner.manual')`, 15000, '수동 모드 띠');
-  await B.clickText('.tab', 'Day 3');
-  const before = await B.eval(`document.querySelector('#stop-d3-02 .desc').textContent`);
-  await A.clickText('#stop-d3-02 .edit-row .btn', '수정');
+  await B.clickText('.tab', 'Day 2');
+  const before = await B.eval(`document.querySelector('#stop-d2-02 .desc').textContent`);
+  await A.clickText('#stop-d2-02 .edit-row .btn', '수정');
   await A.waitFor(`!!document.querySelector('.editor .inp')`);
   await A.eval(`(() => { const f = [...document.querySelectorAll('.editor .fld')].find(x => x.textContent.startsWith('한 줄 설명')); f.querySelector('input').value = '수동모드 시험'; return true; })()`);
   await A.clickText('.sheet-actions .btn', '저장');
   await A.waitFor(`(async () => (await (await fetch('/__gh/_state')).json()).puts.length >= 5)()`, 15000, 'A 저장');
   await B.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
   await B.idle(1500);
-  assert.equal(await B.eval(`document.querySelector('#stop-d3-02 .desc').textContent`), before, '수동 모드인데 자동으로 바뀜');
+  assert.equal(await B.eval(`document.querySelector('#stop-d2-02 .desc').textContent`), before, '수동 모드인데 자동으로 바뀜');
   await B.clickText('.off-banner .btn', '업데이트 받기');
-  await B.waitFor(`document.querySelector('#stop-d3-02 .desc').textContent === '수동모드 시험'`, 10000, '버튼 눌러 받기');
+  await B.waitFor(`document.querySelector('#stop-d2-02 .desc').textContent === '수동모드 시험'`, 10000, '버튼 눌러 받기');
   await B.shot('13-manual.png');
   log('수동 모드: 자동으로 안 바뀌고 [업데이트 받기] 누르면 받음');
 
