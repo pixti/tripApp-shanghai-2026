@@ -182,8 +182,8 @@ async function main() {
   await A.waitFor(`document.querySelector('.dh-title').textContent === '조계지'`);
   await A.idle(1200);
   await A.shot('02-day3.png');
-  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 12);
-  log('Day3 탭 이동 (12곳)');
+  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 11); // 티엔즈팡 삭제
+  log('Day3 탭 이동 (11곳)');
 
   // 다음 목적지 바 + 완료 체크
   assert.ok((await A.eval(`document.querySelector('.nb-name').textContent`)).startsWith('1.'));
@@ -286,9 +286,9 @@ async function main() {
 
   // Day5 메모
   await A.clickText('.tab', 'Day 5');
-  await A.waitFor(`!!document.querySelector('#stop-d5-08')`, 5000, 'Day5 동방지문');
+  await A.waitFor(`!!document.querySelector('#stop-d5-07')`, 5000, 'Day5 산탕제');
   assert.equal(await A.eval(`document.querySelectorAll('.badge.review').length`), 0, 'Day5 검토 필요 표시 남음');
-  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 13); // 쑹허러우 추가
+  assert.equal(await A.eval(`document.querySelectorAll('.stop').length`), 12); // 쑹허러우 추가 · 동방지문 삭제
   await A.idle(1500);
   await A.shot('08-day5.png');
   await A.eval(`document.querySelector('#stop-d5-05').scrollIntoView({block:'start'})`);

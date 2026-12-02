@@ -22,11 +22,10 @@ const ev = async x => (await send('Runtime.evaluate', { expression: x, awaitProm
 const wait = async x => { for (let i = 0; i < 100; i++) { try { if (await ev(x)) return; } catch {} await sleep(200); } throw new Error('timeout ' + x); };
 const shot = async f => { await sleep(900); const r = await send('Page.captureScreenshot', { format: 'png' }, sid); fs.writeFileSync(path.join(OUT, f), Buffer.from(r.data, 'base64')); console.log('  ✔', f); };
 const tab = t => ev(`[...document.querySelectorAll('.tab')].find(x => x.textContent.includes(${JSON.stringify(t)})).click()`);
-const tiles = () => wait(`document.querySelectorAll('.leaflet-tile-loaded').length > 6`);
+const tiles = () => wait(`(n => n > 0 && document.querySelectorAll('.leaflet-tile-loaded').length === n)(document.querySelectorAll('.leaflet-tile').length)`);
 try {
   await send('Page.navigate', { url: `http://localhost:${PORT}/` }, sid);
   await wait(`!!document.querySelector('.lock-inp')`);
-  await shot('0-');
   await ev(`(() => { document.querySelector('.lock-inp').value = ${JSON.stringify(SEC.pass)}; document.querySelector('.lock-form').requestSubmit(); })()`);
   await wait(`[...document.querySelectorAll('.sheet .seg-btn')].length > 0`);
   await ev(`[...document.querySelectorAll('.sheet .seg-btn')][0].click()`);
@@ -46,9 +45,8 @@ try {
   await shot('4-chinese.png');
   await ev('history.back()'); await sleep(500);
   await tab('예약');
-  await wait(`!!document.querySelector('.check-who')`);
-  await ev(`[...document.querySelectorAll('.check-who .seg-btn')][0].click()`);
-  await ev(`(() => { const g = [...document.querySelectorAll('.group-title')].find(x => x.textContent.includes('오픈 예정')); if (g) { g.scrollIntoView({ block: 'start' }); } })()`);
+  await wait(`!!document.querySelector('.bk-head')`);
+  await ev(`document.querySelector('.scroller').scrollTo(0, 0)`);
   await shot('5-booking.png');
   await tab('정보');
   await wait(`!!document.querySelector('.conv-in')`);
