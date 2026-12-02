@@ -1134,10 +1134,10 @@ export class App {
     const v = this.el.otherView;
     clear(v);
     // 하위 탭: 정보 섹션 id → 묶음 (모르는 섹션은 「기타」)
-    const GROUP = { 'i-pay': 'money', 'i-flight': 'trip', 'i-hotel': 'trip', 'i-carry': 'trip', 'i-transport': 'trip', 'i-entry': 'entry', 'i-mounjaro': 'mj', 'i-weather': 'life', 'i-dianping': 'life', 'i-shop': 'life', 'i-phrase': 'words', 'i-sos': 'sos' };
+    const GROUP = { 'i-pay': 'money', 'i-flight': 'trip', 'i-hotel': 'trip', 'i-carry': 'trip', 'i-transport': 'trip', 'i-entry': 'entry', 'i-customs': 'entry', 'i-mounjaro': 'mj', 'i-weather': 'life', 'i-dianping': 'life', 'i-shop': 'life', 'i-phrase': 'words', 'i-sos': 'sos' };
     const sectionsAll = this.data.info || [];
     const groupOf = sec => GROUP[sec.id] || (/^i-mj-/.test(sec.id) ? 'mj' : 'etc');
-    const SUBS = [['money', '💱', '환율·결제'], ['trip', '✈️', '항공·숙소'], ['entry', '🛂', '입국·통신'], ['mj', '💉', '마운자로'], ['life', '🧥', '생활·쇼핑'], ['words', '🗣️', '중국어'], ['sos', '🆘', '긴급']]
+    const SUBS = [['money', '💱', '환율·결제'], ['trip', '✈️', '항공·숙소'], ['entry', '🛂', '입국·세관'], ['mj', '💉', '마운자로'], ['life', '🧥', '생활·쇼핑'], ['words', '🗣️', '중국어'], ['sos', '🆘', '긴급']]
       .filter(([id]) => id === 'money' || sectionsAll.some(x => groupOf(x) === id));
     if (sectionsAll.some(x => groupOf(x) === 'etc')) SUBS.push(['etc', '📌', '기타']);
     const cur = SUBS.some(x => x[0] === this.infoSub) ? this.infoSub : 'money';
