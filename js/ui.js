@@ -368,6 +368,14 @@ export class App {
         h('span', null, h('b', null, String(doneN)), `/${active.length} 완료`),
         doneN ? h('button', { class: 'link-btn', type: 'button', onclick: () => this.store.clearDone(stops.map(s => s.id)) }, '초기화') : null),
     );
+    // 하루 요약: 날씨 예보 + 고덕 경로 기준 이동 합계
+    const summary = h('div', { class: 'day-sum' });
+    const mv = this.moveTotals(stops);
+    if (mv) summary.append(h('span', { class: 'ds-chip' }, `🚇 이동 ${mv}`));
+    const wx = h('span', { class: 'ds-chip wx', hidden: true });
+    summary.append(wx);
+    head.append(summary);
+    this.loadWeather(day, stops, wx);
     if (day.note) head.append(this.noteBox(day.note));
     const mj = mjItems(this.data).filter(c => !c.done && c.date === day.date);
     if (mj.length) {
@@ -428,6 +436,48 @@ export class App {
     list.append(h('div', { class: 'list-end' }));
 
     this.renderNextBar(day, track, next, stops);
+  }
+
+  // 고덕 경로(지하철·버스·택시)가 받아져 있는 구간만 합산 → "1시간 40분 · 14위안 · 도보 2.3km"
+  moveTotals(stops) {
+    let min = 0, fare = 0, walk = 0, n = 0, prev = null;
+    for (const s of stops) {
+      if (s.skip) continue;
+      const r = s.route && prev && s.route.from === prev.id ? s.route : null;
+      if (r) { n++; min += r.min || 0; fare += r.fare || 0; walk += r.walkM || 0; }
+      if (A.hasPos(s)) prev = s;
+    }
+    if (!n) return '';
+    const t = min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min}분`;
+    return [t, fare ? `${Math.round(fare)}위안` : '', walk ? `도보 ${(walk / 1000).toFixed(1)}km` : ''].filter(Boolean).join(' · ');
+  }
+
+  // 날씨 예보 (open-meteo, 키 불필요) — 16일 이내 날짜만 · 하루 한 번만 받아서 저장
+  async loadWeather(day, stops, el) {
+    const today = chinaToday();
+    const n = dayDiff(today, day.date);
+    if (n < 0 || n > 15) return;
+    const p = stops.filter(s => !s.skip && A.hasPos(s) && s.cat !== 'hotel' && s.cat !== 'airport')[0] || stops.find(s => A.hasPos(s));
+    if (!p) return;
+    const key = `tp.wx.${day.date}.${p.lat.toFixed(1)},${p.lng.toFixed(1)}`;
+    let w = null;
+    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.at < 6 * 3600000) w = c; } catch { /* 없음 */ }
+    if (!w && navigator.onLine !== false) {
+      try {
+        const q = new URLSearchParams({ latitude: p.lat.toFixed(3), longitude: p.lng.toFixed(3), daily: 'weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max', timezone: 'Asia/Shanghai', start_date: day.date, end_date: day.date });
+        const j = await (await fetch('https://api.open-meteo.com/v1/forecast?' + q)).json();
+        const d = j && j.daily;
+        if (d && d.time && d.time.length) {
+          w = { at: Date.now(), code: d.weathercode[0], hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], rain: d.precipitation_probability_max[0] };
+          localStorage.setItem(key, JSON.stringify(w));
+        }
+      } catch { /* 오프라인 등 */ }
+    }
+    if (!w || !el.isConnected) return;
+    const icon = c => c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : c <= 86 ? '🌨️' : '⛈️';
+    el.textContent = `${icon(w.code)} ${Math.round(w.lo)}~${Math.round(w.hi)}°C${w.rain != null ? ` · 비 ${w.rain}%` : ''}`;
+    el.title = '날씨 예보 (open-meteo)';
+    el.hidden = false;
   }
 
   richCtx() {
