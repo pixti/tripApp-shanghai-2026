@@ -741,3 +741,6 @@ textarea.inp { resize: vertical; line-height: 1.5; }
 .day-sum:empty { display: none; }
 .ds-chip { background: var(--chip); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: #30343b; }
 .ds-chip.wx { background: var(--blue-l); color: var(--blue-d); }
+.hd-wx { font-size: 12.5px; font-weight: 800; color: var(--blue-d); background: var(--blue-l); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.title-box .title { flex: none; }
+.hd-wx { font-size: 12px; padding: 2px 7px; }

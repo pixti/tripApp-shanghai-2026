@@ -219,7 +219,8 @@ export class App {
           h('h1', { class: 'title' }, trip.title || '여행'),
           h('div', { class: 'title-meta' },
             trip.subtitle ? h('span', { class: 'sub' }, trip.subtitle) : null,
-            dday ? h('span', { class: `dday ${dday.startsWith('D-') ? '' : 'on'}` }, dday) : null)),
+            dday ? h('span', { class: `dday ${dday.startsWith('D-') ? '' : 'on'}` }, dday) : null,
+            this.wxText && this.wxText[this.tab] ? h('span', { class: 'hd-wx' }, this.wxText[this.tab].split(' · ')[0].replace('평년 ', '')) : null)),
         h('button', {
           class: `sync ${st[2]}`,
           type: 'button',
@@ -456,7 +457,9 @@ export class App {
   async loadWeather(day, stops, el) {
     const today = chinaToday();
     const n = dayDiff(today, day.date);
-    if (n < 0 || n > 15) return;
+    if (n < 0) return;
+    const show = (txt, tip) => { if (!el.isConnected) return; el.textContent = txt; el.title = tip; el.hidden = false; this.wxText = this.wxText || {}; this.wxText[day.id] = txt; if (this.tab === day.id) this.renderHeader(); };
+    if (n > 15) { show(`🌡️ 평년 2~10°C · 예보는 ${n - 15}일 뒤부터`, '12월 말 상하이·항저우·쑤저우 평년 기온 — 예보는 16일 전부터'); return; }
     const p = stops.filter(s => !s.skip && A.hasPos(s) && s.cat !== 'hotel' && s.cat !== 'airport')[0] || stops.find(s => A.hasPos(s));
     if (!p) return;
     const key = `tp.wx.${day.date}.${p.lat.toFixed(1)},${p.lng.toFixed(1)}`;
@@ -473,11 +476,9 @@ export class App {
         }
       } catch { /* 오프라인 등 */ }
     }
-    if (!w || !el.isConnected) return;
+    if (!w) return;
     const icon = c => c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : c <= 86 ? '🌨️' : '⛈️';
-    el.textContent = `${icon(w.code)} ${Math.round(w.lo)}~${Math.round(w.hi)}°C${w.rain != null ? ` · 비 ${w.rain}%` : ''}`;
-    el.title = '날씨 예보 (open-meteo)';
-    el.hidden = false;
+    show(`${icon(w.code)} ${Math.round(w.lo)}~${Math.round(w.hi)}°C${w.rain != null ? ` · 비 ${w.rain}%` : ''}`, '날씨 예보 (open-meteo)');
   }
 
   richCtx() {
