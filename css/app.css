@@ -836,3 +836,93 @@ body { background: var(--bg); }
   .main { padding-top: 18px; }
   .view { gap: 16px; }
 }
+
+/* 조작 우선순위와 화면 배치를 정리 */
+.top-row { gap: 4px; }
+.title-box { gap: 7px; }
+.title-box .title { flex: 1; min-width: 0; }
+.sync {
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  background: #f4f7fc;
+}
+.sync.s-ok { background: #f0f8f5; }
+.sync.s-pending, .sync.s-err { background: #fff7eb; }
+.icon-btn {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e4ebf5;
+  background: #fff;
+  color: #395574;
+  border-radius: 13px;
+  transition: background-color .15s, border-color .15s, color .15s, transform .12s;
+}
+.icon-btn:active { background: var(--blue-l); transform: translateY(1px); }
+.icon-btn.on { border-color: #bfd2f7; background: var(--blue-l); color: var(--blue-d); }
+.btn {
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-weight: 700;
+  transition: background-color .15s, border-color .15s, box-shadow .15s, transform .12s;
+}
+.btn.primary {
+  background: linear-gradient(180deg, #3478f6, #2563eb);
+  box-shadow: 0 2px 5px rgba(37, 99, 235, .2);
+}
+.btn.tonal { border-color: #dce7f8; background: #edf3ff; color: #1746b5; }
+.btn:not(.primary):not(.tonal):not(.danger):not(.on):not(.icon) { border-color: #dce5f1; background: #fff; }
+.btn.danger { border: 1px solid #f4d7da; }
+.btn.sm { min-height: 40px; }
+.btn.icon { width: 44px; }
+.map-btn { width: 44px; height: 44px; min-height: 44px; border: 1px solid #e1e9f4; box-shadow: 0 3px 10px rgba(30, 58, 99, .12); }
+.actions { gap: 8px; margin-top: 16px; }
+.actions .btn { min-height: 44px; }
+.num { width: 38px; height: 38px; box-shadow: 0 2px 5px rgba(30, 58, 99, .12); }
+.done-btn { width: 36px; height: 36px; border-color: #c8d7ea; background: #f8faff; }
+.done-btn.on { background: var(--green); border-color: var(--green); }
+.next-bar { gap: 9px; padding: 9px; }
+.nb-btn { min-height: 54px; border-radius: 13px; }
+.nb-copy { border-color: #dce5f1 !important; background: #f7f9fc !important; }
+.nb-go { box-shadow: 0 3px 9px rgba(37, 99, 235, .22) !important; }
+.bottom-nav { padding-top: 6px; }
+.main-tab { gap: 3px; }
+.mt-icon { width: 50px; height: 29px; }
+.mt-label { font-size: 11px; }
+.day-tab:not(.active) { border-color: #e5ecf5; }
+.day-tab.active { border-color: #2563eb; }
+
+@media (max-width: 430px) {
+  .top { padding-left: 12px; padding-right: 8px; }
+  .title { font-size: 18px; }
+  .title-meta { gap: 4px; }
+  .title-meta .sub { font-size: 11px; }
+  .sync { width: 38px; min-width: 38px; padding: 0; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 12px; }
+  .icon-btn .ic { width: 20px; height: 20px; }
+  .actions { margin-left: 46px; }
+  .actions .btn { font-size: 13px; padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 360px) {
+  .actions { margin-left: 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover, .sync:hover { border-color: #cbdaf0; background: #f4f8ff; color: var(--blue-d); }
+  .btn:not(.primary):not(.danger):hover { border-color: #bfd2ef; background: #f7faff; }
+}
+
+@media (min-width: 1000px) {
+  .main { max-width: 1180px; padding: 20px 24px 0; }
+  .day-view { display: grid; grid-template-columns: minmax(340px, .9fr) minmax(0, 1.1fr); align-items: start; gap: 16px; }
+  .day-head, .tracks { grid-column: 1 / -1; }
+  .map-card { position: sticky; top: 12px; }
+  .map { height: min(56vh, 520px); min-height: 360px; }
+  .stops { min-width: 0; }
+  .stops > .card + .card { margin-top: 10px; }
+}
+
+@media (min-width: 700px) and (max-width: 999px) {
+  .main { max-width: 840px; }
+}
