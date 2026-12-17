@@ -227,20 +227,9 @@ export class App {
           title: this.store.lastSync ? `마지막 동기화 ${timeAgo(this.store.lastSync)}` : '',
           onclick: () => this.onSyncClick(),
         }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'sync-label' }, st[1], pendingN ? ` ${pendingN}` : '')),
-        this.store.canEdit ? h('button', {
-          class: `icon-btn edit-toggle ${this.editing ? 'on' : ''}`,
-          type: 'button',
-          'aria-pressed': this.editing ? 'true' : 'false',
-          title: '편집 모드',
-          'aria-label': '편집 모드',
-          onclick: () => {
-            this.store.setPref('edit', !this.store.prefs.edit);
-            toast(this.store.prefs.edit ? '편집 모드 켬 — 카드마다 수정 버튼이 생깁니다' : '편집 모드 끔');
-          },
-        }, icon('pencil')) : null,
         h('button', { class: 'icon-btn', type: 'button', title: '설정', 'aria-label': '설정', onclick: () => this.openSettings() }, icon('settings'))),
     );
-    if (this.editing) hd.append(h('div', { class: 'banner edit-banner' }, icon('pencil'), h('span', null, '편집 모드 · 고친 내용은 바로 같이 반영됩니다')));
+    if (this.editing) hd.append(h('div', { class: 'banner edit-banner' }, icon('pencil'), h('span', null, '편집 모드가 켜져 있습니다. 각 항목에 수정 도구가 표시됩니다.')));
     const s = this.store;
     const alert = this.bookingAlert();
     if (alert) hd.append(alert);
@@ -1006,13 +995,13 @@ export class App {
     const grid = (list, onPick, label) => h('div', { class: 'st-grid' }, list.map(x => h('button', { class: 'st-card', type: 'button', onclick: () => onPick(x) }, ...label(x))));
     if (cur === 'train') {
       v.append(card('🚄 기차(고속철) 타는 순서', this.stepList(TRAIN_STEPS)),
-        card('🚉 역마다 다른 점', h('p', { class: 'muted small' }, '몇 층에서 타고 어디로 나가는지는 역별 안내에 있다.'),
+        card('🚉 역별 이용 안내', h('p', { class: 'muted small' }, '역별 승차 위치와 출구 정보는 해당 역 안내에서 확인하십시오.'),
           grid(STATIONS, st => this.openStation(st), st => [h('b', null, `${st.icon} ${st.name}`), h('span', { lang: 'zh-CN' }, st.zh)])));
     } else if (cur === 'stations') {
-      v.append(card('🚉 역별 안내', h('p', { class: 'muted small' }, '역을 누르면 층 구조·타는 순서·나가는 순서가 나온다.'),
+      v.append(card('🚉 역별 안내', h('p', { class: 'muted small' }, '역을 선택하면 층별 구조와 승차·출구 순서를 확인할 수 있습니다.'),
         grid(STATIONS, st => this.openStation(st), st => [h('b', null, `${st.icon} ${st.name}`), h('span', { lang: 'zh-CN' }, st.zh), h('small', null, st.sub)])));
     } else if (cur === 'gardens') {
-      v.append(card('🏯 정원 내부 동선 지도', h('p', { class: 'muted small' }, '2~3시간 걸리는 큰 정원의 추천 순서와 꼭 볼 곳을 그린 개략도이다.'),
+      v.append(card('🏯 정원 내부 동선 지도', h('p', { class: 'muted small' }, '주요 정원의 권장 관람 순서와 주요 지점을 표시한 개략도입니다.'),
         grid(SITES, site => this.openSite(site), site => [h('b', null, `🗺️ ${site.name}`), h('span', { lang: 'zh-CN' }, `${site.zh} · ${site.city}`), h('small', null, site.time)])));
     } else if (cur === 'metro') v.append(secCard('metro'));
     else if (cur === 'bus') v.append(secCard('bus'), secCard('taxi'), secCard('citybus'));
@@ -1021,9 +1010,9 @@ export class App {
     else if (cur === 'first') v.append(secCard('surprise'), secCard('entry'));
     else if (cur === 'words') v.append(secCard('signs'), secCard('phrases'));
     else if (cur === 'sos') {
-      v.append(secCard('sos'), card('📍 내 위치가 안 나올 때', h('button', { class: 'btn sm', type: 'button', onclick: () => this.openLocationHelp() }, '위치 권한 켜는 법 보기')));
+      v.append(secCard('sos'), card('📍 위치 정보가 표시되지 않는 경우', h('button', { class: 'btn sm', type: 'button', onclick: () => this.openLocationHelp() }, '위치 권한 설정 안내')));
     }
-    v.append(h('p', { class: 'muted small guide-asof' }, `${GUIDE_ASOF} · 역 구조·규정은 바뀔 수 있으므로 현장 표지판과 직원 안내를 우선한다. 중국어는 누르면 복사, ⤢는 크게 보기.`));
+    v.append(h('p', { class: 'muted small guide-asof' }, `${GUIDE_ASOF} 기준입니다. 역 구조와 이용 규정은 변경될 수 있으므로 현장 표지판과 직원 안내를 우선 확인하십시오. 중국어 문구를 누르면 복사할 수 있으며, 확대 아이콘을 누르면 크게 표시됩니다.`));
     v.append(h('div', { class: 'list-end' }));
   }
 
@@ -1195,7 +1184,7 @@ export class App {
     v.append(this.subTabs(SUBS, cur, id => { this.infoSub = id; this.render(); this.el.scroller.scrollTop = 0; }));
     const rate = this.store.rate;
     const live = this.store.prefs.rateLive;
-    const hint = '금액을 넣으면 원으로 바꿔 줍니다';
+    const hint = '금액을 입력하면 원화로 환산합니다.';
     const out = h('div', { class: 'conv-out empty' }, hint);
     const gLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://www.google.com/search?q=1+CNY+to+KRW' }, icon('search'), '구글 환율');
     const nLink = h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent('위안 환율') }, icon('search'), '네이버 환율');
@@ -1215,7 +1204,7 @@ export class App {
       },
     });
     // 원 → 위안
-    const hintW = '원화를 넣으면 위안으로 바꿔 줍니다';
+    const hintW = '금액을 입력하면 위안화로 환산합니다.';
     const outW = h('div', { class: 'conv-out empty' }, hintW);
     const inputW = h('input', {
       class: 'conv-in',
@@ -1505,15 +1494,28 @@ export class App {
       : `${(SYNC_TEXT[s.status] || SYNC_TEXT.idle)[1]} · 마지막 동기화 ${s.lastSync ? timeAgo(s.lastSync) : '없음'}${s.pending.length ? ` · 저장 대기 ${s.pending.length}건` : ''}`;
     const meta = this.data && this.data.meta;
     const body = h('div', { class: 'settings' },
-      h('label', { class: 'set-label' }, '나는 누구?'),
+      h('label', { class: 'set-label' }, '사용자 선택'),
       h('div', { class: 'seg' }, people.map(p => h('button', {
         class: `seg-btn ${s.me === p ? 'on' : ''}`, type: 'button', onclick: () => { s.setMe(p); rebuild(); },
       }, p))),
-      h('p', { class: 'muted' }, '수정 기록에 이름이 남고, 개별 일정 날에는 내 일정이 먼저 보입니다.'),
+      h('p', { class: 'muted' }, '수정 이력에 사용자 이름이 기록됩니다. 개인 일정이 있는 날짜에는 해당 사용자의 일정이 우선 표시됩니다.'),
+
+      s.canEdit ? h('label', { class: 'set-label' }, '편집 모드') : null,
+      s.canEdit ? h('button', {
+        class: `btn edit-mode-btn ${s.prefs.edit ? 'on' : 'tonal'}`,
+        type: 'button',
+        'aria-pressed': s.prefs.edit ? 'true' : 'false',
+        onclick: () => {
+          s.setPref('edit', !s.prefs.edit);
+          rebuild();
+          toast(s.prefs.edit ? '편집 모드를 켰습니다. 각 항목의 수정 도구를 사용할 수 있습니다.' : '편집 모드를 껐습니다.');
+        },
+      }, icon('pencil'), s.prefs.edit ? '편집 모드 끄기' : '편집 모드 켜기') : null,
+      s.canEdit ? h('p', { class: 'muted' }, '편집 모드를 켜면 일정·할 일·정보 항목에 수정 도구가 표시됩니다. 변경 사항은 동기화가 가능할 때 공동 일정에 반영됩니다.') : null,
 
       MAP.id === 'amap' ? h('label', { class: 'set-label' }, '고덕 길찾기 여는 방식') : null,
       MAP.id === 'amap' ? seg('linkMode', [['app', '고덕 앱 바로 열기'], ['web', '웹페이지로 열기']]) : null,
-      MAP.id === 'amap' ? h('p', { class: 'muted' }, '안드로이드 폰에서는 고덕 앱이 바로 열립니다. 아이폰·PC는 웹 고덕지도로 열리고, 앱이 깔려 있으면 거기서 앱으로 넘어갑니다. 안 열리면 "웹페이지로 열기"로 바꿔 보십시오.') : null,
+      MAP.id === 'amap' ? h('p', { class: 'muted' }, '안드로이드에서는 고덕 앱이 실행됩니다. 아이폰과 PC에서는 웹 지도가 열립니다. 앱이 설치된 경우 앱으로 전환될 수 있습니다. 앱이 열리지 않으면 "웹페이지로 열기"를 선택하십시오.') : null,
 
       h('label', { class: 'set-label' }, '내 위치'),
       h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); setTimeout(() => this.openLocationHelp(), 120); } }, icon('locate'), '위치 권한 켜는 법'),
@@ -1524,9 +1526,9 @@ export class App {
       h('label', { class: 'set-label' }, '환율 (1위안 = ?원)'),
       h('div', { class: 'row' }, rateIn, h('button', { class: 'btn sm', type: 'button', onclick: () => { const n = parseFloat(rateIn.value); if (n > 0) { s.setPref('rate', n); toast('환율을 저장했습니다'); } } }, '저장')),
 
-      h('label', { class: 'set-label' }, '일정 업데이트 받기'),
-      seg('sync', [['auto', '자동 (30초마다)'], ['manual', '내가 누를 때만']]),
-      h('p', { class: 'muted' }, '"내가 누를 때만"이면 위쪽 [업데이트 받기]를 눌러야 새 일정을 받습니다. 데이터를 아끼거나 화면이 갑자기 바뀌는 게 싫을 때. 내가 고친 내용은 인터넷이 될 때 자동으로 올라갑니다.'),
+      h('label', { class: 'set-label' }, '일정 업데이트 방식'),
+      seg('sync', [['auto', '자동 (30초마다)'], ['manual', '직접 업데이트']]),
+      h('p', { class: 'muted' }, '직접 업데이트를 선택하면 상단의 업데이트 버튼을 눌러 최신 일정을 받아야 합니다. 수정한 내용은 인터넷에 연결되면 자동으로 업로드됩니다.'),
 
       h('label', { class: 'set-label' }, '동기화'),
       h('p', null, syncLine),
@@ -1540,21 +1542,21 @@ export class App {
         }, '대기 중 수정 버리기') : null),
       !s.canEdit ? h('p', { class: 'muted' }, '이 앱에는 편집 토큰이 없어서 보기만 가능합니다.') : null,
 
-      h('label', { class: 'set-label' }, '이 기기에 저장된 일정'),
+      h('label', { class: 'set-label' }, '기기에 저장된 일정'),
       storeLine,
       h('div', { class: 'row' },
         h('button', { class: 'btn sm', type: 'button', onclick: () => { if (s.exportBackup()) toast('백업 파일을 내려받았습니다 (다운로드 폴더)'); } }, icon('save'), '일정 백업 파일 받기')),
-      h('p', { class: 'muted small' }, '일정은 이 폰 안(브라우저 저장소)에 저장돼서 인터넷이 없어도 열립니다. 백업 파일은 비밀번호 없이 열리는 파일이니 공유하지 마십시오.'),
+      h('p', { class: 'muted small' }, '일정은 기기의 브라우저 저장소에 보관되므로 오프라인에서도 확인할 수 있습니다. 백업 파일은 비밀번호 없이 열리므로 공유하지 마십시오.'),
 
       h('label', { class: 'set-label' }, '오프라인 지도'),
-      h('p', { class: 'muted' }, '와이파이에서 미리 저장해 두면 인터넷이 끊겨도 지도가 보입니다 (장소 주변만, 수십 MB).'),
+      h('p', { class: 'muted' }, 'Wi-Fi 환경에서 지도를 미리 저장하면 오프라인에서도 장소 주변 지도를 확인할 수 있습니다. 저장 용량은 수십 MB입니다.'),
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); this.prefetchMap(); } }, icon('download'), '지도 미리 저장'), tileInfo),
 
       h('label', { class: 'set-label' }, '앱 업데이트'),
       h('div', { class: 'row' },
         h('button', { class: 'btn sm', type: 'button', onclick: () => { sheet.close(); checkAppUpdate(); } }, icon('refresh'), '업데이트 확인'),
         h('span', { class: 'muted' }, `지금 버전 ${(s.cfg && s.cfg.build) || '-'}`)),
-      h('p', { class: 'muted small' }, '새 버전은 앱을 열거나 다시 볼 때 알아서 확인하고, 있으면 화면 아래에 [지금 업데이트]가 뜹니다. 바로 받고 싶으면 이 버튼을 누르세요. 일정 내용은 이와 상관없이 따로 자동 동기화됩니다.'),
+      h('p', { class: 'muted small' }, '앱을 열거나 다시 확인할 때 새 버전을 자동으로 확인합니다. 업데이트가 있으면 화면 아래에 안내가 표시됩니다. 일정을 최신 상태로 유지하려면 별도의 일정 동기화가 필요합니다.'),
 
       h('label', { class: 'set-label' }, '잠금'),
       h('button', {

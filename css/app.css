@@ -926,3 +926,55 @@ body { background: var(--bg); }
 @media (min-width: 700px) and (max-width: 999px) {
   .main { max-width: 840px; }
 }
+
+/* 설정 및 정보·가이드 화면의 읽기 흐름 개선 */
+.edit-mode-btn { width: 100%; min-height: 48px; justify-content: flex-start; }
+.settings > .set-label { color: #23436c; font-size: 14.5px; }
+.settings > p { max-width: 72ch; line-height: 1.7; }
+.other-view { width: 100%; max-width: 900px; margin: 0 auto; gap: 14px; }
+.sub-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -12px -2px;
+  padding: 8px 12px 10px;
+  background: rgba(243, 246, 251, .96);
+  border-bottom: 1px solid rgba(220, 230, 243, .8);
+  backdrop-filter: blur(12px);
+}
+.sub-tab {
+  min-height: 42px;
+  border: 1px solid #e1e9f4;
+  background: #fff;
+  box-shadow: none;
+  color: #526984;
+  transition: color .15s, border-color .15s, background-color .15s;
+}
+.sub-tab.on { border-color: #2563eb; background: #2563eb; color: #fff; box-shadow: 0 3px 9px rgba(37, 99, 235, .16); }
+.other-view .card { padding: 20px; }
+.other-view .card h3 { margin-bottom: 12px; color: #1e3a63; line-height: 1.4; }
+.other-view .rt { max-width: 76ch; font-size: 15px; line-height: 1.8; color: #334766; }
+.other-view .rt-p { margin: 6px 0; }
+.other-view .rt-h { margin: 17px 0 7px; padding-left: 10px; border-left: 3px solid #c6d7f5; color: #1e4e96; font-size: 15px; line-height: 1.45; }
+.other-view .rt-ul { margin: 6px 0 8px; padding-left: 21px; }
+.other-view .rt-ul li { margin: 5px 0; padding-left: 2px; }
+.other-view .rt-ul li::marker { color: #4d7cc7; }
+.other-view .steps { font-size: 15px; line-height: 1.75; }
+.other-view .steps li { padding-top: 10px; padding-bottom: 10px; }
+.other-view .st-grid { gap: 10px; }
+.other-view .st-card { min-height: 76px; border: 1px solid #e0e9f5; background: #fff; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.other-view .st-card:active { background: #f2f6ff; }
+.guide-asof { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; line-height: 1.65; }
+.other-view .info-sec { border-left: 3px solid #d5e3f7; }
+
+@media (max-width: 430px) {
+  .other-view .card { padding: 17px; }
+  .sub-tabs { margin-left: -10px; margin-right: -10px; padding-left: 10px; padding-right: 10px; }
+  .sub-tab { padding-left: 12px; padding-right: 12px; font-size: 13px; }
+  .other-view .rt { font-size: 14.5px; line-height: 1.78; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sub-tab:not(.on):hover { border-color: #bfd2ef; background: #f7faff; color: var(--blue-d); }
+  .other-view .st-card:hover { transform: translateY(-1px); border-color: #c9d9f1; box-shadow: var(--shadow-2); }
+}
