@@ -40,9 +40,6 @@ function shortName(s) {
   return String((s && s.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
 }
 
-// 할 일 중 마운자로 항목 (id 가 c-mj- 로 시작)
-const mjItems = data => ((data && data.checklist) || []).filter(c => /^c-mj-/.test(c.id || ''));
-
 export class App {
   constructor(store) {
     this.store = store;
@@ -51,7 +48,7 @@ export class App {
     this.map = null;
     this.mapSig = '';
     this.cardEls = new Map();
-    // 장소 카드 펼침 상태 (id → true/false). 없으면 「다음 목적지」만 펼침
+    // 장소 카드 펼침 상태 (id → true/false). 기본값은 항상 펼침
     this.stopOpen = new Map();
   }
 
@@ -367,13 +364,6 @@ export class App {
     head.append(summary);
     this.loadWeather(day, stops, wx);
     if (day.note) head.append(this.noteBox(day.note));
-    const mj = mjItems(this.data).filter(c => !c.done && c.date === day.date);
-    if (mj.length) {
-      head.append(h('button', { class: 'mj-link', type: 'button', onclick: () => { this.infoSub = 'mj'; this.setTab('info'); } },
-        h('span', { class: 'mj-ic' }, '💉'),
-        h('span', { class: 'mj-txt' }, h('b', null, '마운자로'), ` · ${mj.map(c => c.short || c.title.replace(/^마운자로[:·]?\s*/, '')).join(' · ')}`),
-        icon('right')));
-    }
     if (this.editing) {
       head.append(h('div', { class: 'edit-row' },
         h('button', { class: 'btn sm', type: 'button', onclick: () => E.editDay(this, day, track) }, icon('pencil'), '제목·메모 수정')));
@@ -404,7 +394,7 @@ export class App {
     clear(list);
     this.cardEls.clear();
     if (!stops.length) {
-      list.append(h('div', { class: 'card empty' }, '장소가 없다.', this.editing ? ' 아래 버튼으로 추가할 것.' : ''));
+      list.append(h('div', { class: 'card empty' }, '등록된 장소가 없습니다.', this.editing ? ' 아래 버튼으로 추가할 수 있습니다.' : ''));
     }
     const tl = timeline(stops);
     if (stops.length) list.append(this.listTools(stops, tl));
@@ -416,6 +406,7 @@ export class App {
       this.cardEls.set(s.id, card);
       list.append(card);
     });
+    if (stops.length) this.syncOpenAll();
     if (this.editing) {
       list.append(h('button', {
         class: 'btn add-btn',
@@ -709,9 +700,9 @@ export class App {
     return card;
   }
 
-  isStopOpen(s, next) {
+  isStopOpen(s) {
     if (this.stopOpen.has(s.id)) return this.stopOpen.get(s.id);
-    return !!(next && next.id === s.id);
+    return true;
   }
 
   toggleStop(id, card, force) {
@@ -749,8 +740,7 @@ export class App {
         const open = !btn.dataset.all;
         for (const c of this.el.list.querySelectorAll('.stop')) this.toggleStop(c.id.replace(/^stop-/, ''), c, open);
       },
-    }, icon('down'), h('span', null, '모두 펼치기'));
-    setTimeout(() => this.syncOpenAll(), 0);
+    }, icon('down'), h('span', null, '모두 접기'));
     return h('div', { class: 'list-tools' }, h('div', { class: 'lt-sum' }, parts), btn);
   }
 
@@ -828,7 +818,7 @@ export class App {
       body: h('div', { class: 'photo-big' },
         h('img', { src: ph.data || photoPath(ph), alt: ph.alt }),
         ph.src
-          ? h('p', { class: 'muted small' }, '사진: ', h('a', { href: ph.src, target: '_blank', rel: 'noopener' }, ph.author), ` · ${ph.license} · 위키미디어 공용 (찍은 때와 지금 모습이 다를 수 있다)`)
+          ? h('p', { class: 'muted small' }, '사진: ', h('a', { href: ph.src, target: '_blank', rel: 'noopener' }, ph.author), ` · ${ph.license} · 위키미디어 공용 (촬영 시점과 현재 모습이 다를 수 있습니다)`)
           : h('p', { class: 'muted small' }, '사진 ', ph.page ? h('a', { href: ph.page, target: '_blank', rel: 'noopener' }, `출처: ${ph.author}`) : ph.author, ' (개인 여행용으로만 보관)')),
     });
   }
@@ -849,7 +839,7 @@ export class App {
         '**설정 → 개인정보 보호 및 보안 → 위치 서비스** 켜기',
         '같은 화면 아래 **Safari 웹 사이트** → **앱을 사용하는 동안** + **정확한 위치** 켜기',
         '사파리에서 주소창 왼쪽 **가가(aA)** → **웹 사이트 설정** → **위치** → **허용**',
-        '홈 화면에 추가한 앱은 처음 누를 때 물어본다 → **허용**',
+        '홈 화면에 추가한 앱은 처음 실행 시 권한을 요청합니다 → **허용**',
         '바꾼 뒤 앱으로 돌아와 **◎ 내 위치**를 다시 누르기',
       ]],
       ['pc', '컴퓨터', [
@@ -958,7 +948,7 @@ export class App {
     if (!next) {
       bar.append(h('div', { class: 'nb-text nb-end' },
         h('span', { class: 'nb-num done' }, icon('check')),
-        h('div', null, h('div', { class: 'nb-label' }, day.title || ''), h('div', { class: 'nb-name' }, '이 날 일정 끝! 🎉'))));
+        h('div', null, h('div', { class: 'nb-label' }, day.title || ''), h('div', { class: 'nb-name' }, '해당 날짜 일정을 완료했습니다'))));
       return;
     }
     const stops = track.stops;
@@ -1059,7 +1049,7 @@ export class App {
       focus === 'arrive' ? [part('arrive', '🚪 도착해서 나가기'), part('depart', '🚶 타러 가기 (출발)')]
         : [part('depart', '🚶 타러 가기 (출발)'), part('arrive', '🚪 도착해서 나가기')],
       st.tips && st.tips.length ? h('div', { class: 'note-box' }, h('ul', { class: 'rt-ul' }, st.tips.map(t => h('li', null, inline(t, this.richCtx()))))) : null,
-      h('p', { class: 'muted small' }, `${GUIDE_ASOF} · 현장 표지판이 우선이다. 고덕 지하철 경로의 「站内图文指引」(역 안 사진 길안내)도 같이 볼 것.`));
+      h('p', { class: 'muted small' }, `${GUIDE_ASOF} 기준입니다. 현장 표지판을 우선 확인하십시오. 고덕 지하철 경로의 「站内图文指引」(역 내 사진 길안내)도 함께 참고하십시오.`));
     openSheet({
       title: `${st.icon} ${st.name} 안내`,
       body,
@@ -1146,7 +1136,7 @@ export class App {
       sph ? this.photoFigure(sph, 'site-photo') : null,
       list,
       h('div', { class: 'note-box' }, h('ul', { class: 'rt-ul' }, site.tips.map(t => h('li', null, inline(t, ctx))))),
-      h('p', { class: 'muted small' }, `${GUIDE_ASOF} · 직접 그린 개략도라 실제 축척·모양과 다르다. 번호나 이름을 누르면 지도와 목록이 서로 표시된다. 공사·통제로 길이 막히면 현장 안내판(导览图)을 따라갈 것.`));
+      h('p', { class: 'muted small' }, `${GUIDE_ASOF} 기준입니다. 직접 작성한 개략도이므로 실제 축척 및 형태와 차이가 있습니다. 번호나 명칭을 선택하면 지도와 목록이 연동되어 표시됩니다. 공사 또는 통제로 이동이 제한될 경우 현장 안내판(导览图)을 따르십시오.`));
     // 지도는 위에 항상 고정, 아래 목록만 스크롤
     const body = h('div', { class: 'site-sheet' },
       h('div', { class: 'site-stick' }, mapBox,
@@ -1174,10 +1164,10 @@ export class App {
     const v = this.el.otherView;
     clear(v);
     // 하위 탭: 정보 섹션 id → 묶음 (모르는 섹션은 「기타」)
-    const GROUP = { 'i-pay': 'money', 'i-flight': 'trip', 'i-hotel': 'trip', 'i-carry': 'trip', 'i-transport': 'trip', 'i-entry': 'entry', 'i-customs': 'entry', 'i-mounjaro': 'mj', 'i-weather': 'life', 'i-dianping': 'life', 'i-shop': 'life', 'i-phrase': 'words', 'i-sos': 'sos' };
+    const GROUP = { 'i-pay': 'money', 'i-flight': 'trip', 'i-hotel': 'trip', 'i-carry': 'trip', 'i-transport': 'trip', 'i-entry': 'entry', 'i-customs': 'entry', 'i-weather': 'life', 'i-dianping': 'life', 'i-shop': 'life', 'i-phrase': 'words', 'i-sos': 'sos' };
     const sectionsAll = this.data.info || [];
-    const groupOf = sec => GROUP[sec.id] || (/^i-mj-/.test(sec.id) ? 'mj' : 'etc');
-    const SUBS = [['money', '💱', '환율·결제'], ['trip', '✈️', '항공·숙소'], ['entry', '🛂', '입국·세관'], ['mj', '💉', '마운자로'], ['life', '🧥', '생활·쇼핑'], ['words', '🗣️', '중국어'], ['sos', '🆘', '긴급']]
+    const groupOf = sec => GROUP[sec.id] || 'etc';
+    const SUBS = [['money', '💱', '환율·결제'], ['trip', '✈️', '항공·숙소'], ['entry', '🛂', '입국·세관'], ['life', '🧥', '생활·쇼핑'], ['words', '🗣️', '중국어'], ['sos', '🆘', '긴급']]
       .filter(([id]) => id === 'money' || sectionsAll.some(x => groupOf(x) === id));
     if (sectionsAll.some(x => groupOf(x) === 'etc')) SUBS.push(['etc', '📌', '기타']);
     const cur = SUBS.some(x => x[0] === this.infoSub) ? this.infoSub : 'money';
@@ -1235,7 +1225,6 @@ export class App {
         h('button', { class: 'btn sm', type: 'button', onclick: () => this.fetchRate(true) }, icon('refresh'), '오늘 환율 받기'),
         gLink, nLink)));
     if (cur === 'money') this.fetchRate(false);
-    if (cur === 'mj') this.mjTasks(v);
 
     const sections = sectionsAll;
     sections.forEach((sec, i) => {
@@ -1248,7 +1237,7 @@ export class App {
           h('button', { class: 'btn sm', type: 'button', onclick: () => E.editInfo(this, sec) }, icon('pencil'), '수정'),
           h('button', { class: 'btn sm', type: 'button', 'aria-label': '위로', title: '위로', disabled: i === 0, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: i >= 2 ? sections[i - 2].id : null }) }, icon('up')),
           h('button', { class: 'btn sm', type: 'button', 'aria-label': '아래로', title: '아래로', disabled: i === sections.length - 1, onclick: () => this.store.commit({ type: 'info.move', id: sec.id, after: sections[i + 1].id }) }, icon('down')),
-          h('button', { class: 'btn sm danger', type: 'button', 'aria-label': '삭제', title: '삭제', onclick: async () => { if (await confirmSheet(`'${sec.title}' 섹션을 지울까요?`, { ok: '지우기', danger: true })) this.store.commit({ type: 'info.delete', id: sec.id }); } }, icon('trash'))));
+          h('button', { class: 'btn sm danger', type: 'button', 'aria-label': '삭제', title: '삭제', onclick: async () => { if (await confirmSheet(`'${sec.title}' 섹션을 삭제하시겠습니까?`, { ok: '삭제', danger: true })) this.store.commit({ type: 'info.delete', id: sec.id }); } }, icon('trash'))));
       }
       v.append(card);
     });
@@ -1333,11 +1322,11 @@ export class App {
         v.append(h('div', { class: 'card bk-list' }, list.map(c => this.bookRow(c, today))));
       }
     };
-    if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 표시는 편집 권한(토큰)이 있어야 같이 저장된다.'));
-    sec('flame', '지금 예약하기', '이미 열렸거나 열리는 날이 정해지지 않은 것', g.now);
-    sec('hourglass', '오픈 예정', '이 날짜에 예약·판매가 열린다', g.soon, { byOpen: true });
-    sec('store', '현장에서 산다', '미리 예약 없음', g.site);
-    sec('sparkle', '필요할 때만', '일정상 안 해도 되는 것', g.opt);
+    if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 상태는 편집 권한(토큰)이 있어야 공동으로 저장됩니다.'));
+    sec('flame', '지금 예약하기', '이미 열렸거나 오픈 날짜가 정해지지 않은 항목입니다', g.now);
+    sec('hourglass', '오픈 예정', '해당 날짜에 예약 및 판매가 시작됩니다', g.soon, { byOpen: true });
+    sec('store', '현장 구매', '사전 예약이 필요하지 않은 항목입니다', g.site);
+    sec('sparkle', '선택 항목', '일정상 필수가 아닌 항목입니다', g.opt);
     sec('circleCheck', '완료', '', g.done);
     if (!items.length) v.append(h('div', { class: 'card empty' }, '예약 항목이 없습니다'));
     v.append(h('div', { class: 'list-end' }));
@@ -1405,7 +1394,7 @@ export class App {
       v.append(this.groupTitle(ic, title, hint));
       v.append(h('div', { class: 'card check-list' }, list.map(c => this.checkRow(c, today))));
     };
-    if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 표시는 편집 권한(토큰)이 있어야 같이 저장된다.'));
+    if (!this.store.canEdit) v.append(h('div', { class: 'card note-box' }, '체크 상태는 편집 권한(토큰)이 있어야 공동으로 저장됩니다.'));
     sec('flame', '지금 할 것', groups.now, '예약이 열렸거나 날짜가 정해지지 않은 것');
     sec('hourglass', '예약 오픈 예정', groups.soon);
     sec('store', '현장 구매·무료', groups.onsite);
@@ -1413,25 +1402,6 @@ export class App {
     if (!items.length) v.append(h('div', { class: 'card empty' }, '항목이 없습니다'));
     if (this.editing) v.append(h('button', { class: 'btn add-btn', type: 'button', onclick: () => E.editCheck(this, null) }, icon('plus'), '항목 추가'));
     v.append(h('div', { class: 'list-end' }));
-  }
-
-  // 정보 → 마운자로: 진행 상황 + 단계별 할 일
-  mjTasks(v) {
-    const items = mjItems(this.data).slice().sort((a, b) => String(a.date || '9').localeCompare(String(b.date || '9')));
-    if (!items.length) return;
-    const today = chinaToday();
-    const done = items.filter(c => c.done).length;
-    const next = items.find(c => !c.done);
-    const nd = next && next.date ? dayDiff(today, next.date) : null;
-    v.append(h('div', { class: 'card mj-head' },
-      h('div', { class: 'mj-head-top' },
-        h('b', null, '💉 마운자로 진행 상황'),
-        h('span', { class: 'muted' }, `${done}/${items.length} 완료`)),
-      h('div', { class: 'progress' }, h('div', { class: 'bar' }, h('i', { style: { width: `${Math.round(done / items.length * 100)}%` } }))),
-      next ? h('div', { class: 'mj-next' }, '다음: ', h('b', null, next.title.replace(/^마운자로[:·]?\s*/, '')),
-        next.date ? ` · ${mdLabel(next.date)}${nd > 0 ? ` (D-${nd})` : nd === 0 ? ' (오늘)' : ' (지남)'}` : '',
-        next.who ? ` · ${next.who}` : '') : h('div', { class: 'mj-next' }, '모두 끝! 🎉')));
-    v.append(h('div', { class: 'card check-list' }, items.map(c => this.checkRow(c, today))));
   }
 
   checkRow(c, today) {
@@ -1538,7 +1508,7 @@ export class App {
         h('button', { class: 'btn sm', type: 'button', onclick: () => { s.refresh({ force: true }); toast('새로 불러오는 중…'); } }, icon('refresh'), '지금 동기화'),
         s.pending.length ? h('button', {
           class: 'btn sm danger', type: 'button',
-          onclick: async () => { if (await confirmSheet(`아직 저장 못 한 수정 ${s.pending.length}건을 버릴까요?`, { ok: '버리기', danger: true })) { s.discardPending(); toast('버렸습니다'); } },
+          onclick: async () => { if (await confirmSheet(`아직 저장되지 않은 수정 사항 ${s.pending.length}건을 삭제하시겠습니까?`, { ok: '삭제', danger: true })) { s.discardPending(); toast('삭제했습니다'); } },
         }, '대기 중 수정 버리기') : null),
       !s.canEdit ? h('p', { class: 'muted' }, '이 앱에는 편집 토큰이 없어서 보기만 가능합니다.') : null,
 
@@ -1562,7 +1532,7 @@ export class App {
       h('button', {
         class: 'btn sm danger', type: 'button',
         onclick: async () => {
-          if (await confirmSheet('이 기기에서 잠글까요? 다시 열 때 여행 비밀번호가 필요합니다.', { ok: '잠그기', danger: true })) {
+          if (await confirmSheet('이 기기에서 잠금을 설정하시겠습니까? 다시 열 때 여행 비밀번호가 필요합니다.', { ok: '잠그기', danger: true })) {
             await s.lock();
             location.reload();
           }
@@ -1579,7 +1549,7 @@ export class App {
       return;
     }
     const list = tilesForTrip(this.data, this.store.prefs.lang);
-    const ok = await confirmSheet(`지도 조각 ${list.length}장 (약 ${Math.round(list.length * 22 / 1024)}MB)을 저장합니다. 와이파이에서 할 것.`, { ok: '저장 시작' });
+    const ok = await confirmSheet(`지도 조각 ${list.length}장(약 ${Math.round(list.length * 22 / 1024)}MB)을 저장합니다. Wi-Fi 환경에서 진행하십시오.`, { ok: '저장 시작' });
     if (!ok) return;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     const ctrl = new AbortController();
@@ -1604,9 +1574,9 @@ export class App {
   askName() {
     const people = (this.data && this.data.trip && this.data.trip.people) || ['나', '친구'];
     const sheet = openSheet({
-      title: '누구세요?',
+      title: '사용자 선택',
       body: h('div', null,
-        h('p', null, '수정 기록에 이름이 남습니다. 나중에 설정에서 바꿀 수 있습니다.'),
+        h('p', null, '수정 기록에 사용자 이름이 남습니다. 나중에 설정에서 변경할 수 있습니다.'),
         h('div', { class: 'seg big' }, people.map(p => h('button', {
           class: 'seg-btn', type: 'button', onclick: () => { this.store.setMe(p); sheet.close(); },
         }, p)))),

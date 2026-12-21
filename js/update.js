@@ -68,14 +68,14 @@ function background(minGap = 0) {
 
 // 설정의 [업데이트 확인]: 새 버전 있으면 바로 적용, 없으면 알려 줌
 export async function checkNow() {
-  if (navigator.onLine === false) { toast('오프라인입니다 — 인터넷이 될 때 다시 눌러 주세요'); return; }
+  if (navigator.onLine === false) { toast('오프라인 상태입니다. 인터넷 연결 후 다시 시도하십시오.'); return; }
   if (!reg) { location.reload(); return; } // 서비스워커 없음: 새로고침이 곧 최신
   toast('새 버전 확인 중…', { ms: 0 });
   try {
     lastCheck = Date.now();
     await reg.update();
   } catch {
-    toast('확인 실패 — 인터넷 연결을 확인해 주세요');
+    toast('확인에 실패했습니다. 인터넷 연결을 확인하십시오.');
     return;
   }
   const w = reg.waiting || (reg.installing && await waitInstalled(reg.installing));
